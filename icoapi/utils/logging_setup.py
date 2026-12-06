@@ -11,9 +11,11 @@ from logging.handlers import RotatingFileHandler
 import orjson
 from colorlog import ColoredFormatter
 from fastapi import WebSocket
-from platformdirs import user_data_dir
 
-from icoapi.scripts.file_handling import load_env_file
+from icoapi.scripts.file_handling import (
+    get_application_dir,
+    load_env_file,
+)
 
 log_watchers: list[WebSocket] = []
 log_queue: asyncio.Queue[str] = asyncio.Queue()
@@ -28,13 +30,12 @@ LOG_BACKUP_COUNT = int(os.getenv("LOG_BACKUP_COUNT", "10"))
 LOG_NAME_WITHOUT_EXTENSION = os.getenv("LOG_NAME_WITHOUT_EXTENSION", "icodaq")
 LOG_NAME = f"{LOG_NAME_WITHOUT_EXTENSION}.log"
 LOG_LEVEL_UVICORN = os.getenv("LOG_LEVEL_UVICORN", "INFO")
-LOG_FOLDER = os.getenv("VITE_APPLICATION_FOLDER", "ICOdaq")
 
 
 def get_default_log_path() -> str:
     """Get default log path"""
 
-    base = user_data_dir(LOG_FOLDER, appauthor=False)
+    base = get_application_dir()
     log_dir = os.path.join(base, "logs")
     os.makedirs(log_dir, exist_ok=True)
     return os.path.join(log_dir, LOG_NAME)

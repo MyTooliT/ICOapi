@@ -69,6 +69,28 @@ VITE_APPLICATION_FOLDER=ICOdaq
 
 `VITE_APPLICATION_FOLDER` expects a single folder name and locates that folder under a certain path. We use the `user_data_dir()` from the package `platformdirs` to simplify this. The system always logs which folder is used for storage.
 
+`ICOAPI_DATA_DIR` names the storage folder itself, as any absolute or relative path (it wins over `VITE_APPLICATION_FOLDER`). Measurements, configuration and logs go below it (`measurements`, `config`, `logs`). Use it when another program starts the API and decides where its data lives, for example a desktop app.
+
+```ini
+ICOAPI_DATA_DIR=/var/lib/icodaq
+```
+
+### Access Control Settings
+
+By default the API accepts every request that reaches it. These settings are all off by default and are read on every request:
+
+```ini
+ICOAPI_TOKEN=a-long-random-secret
+ICOAPI_ALLOWED_HOSTS=127.0.0.1,localhost
+ICOAPI_CHECK_ORIGIN=1
+```
+
+- `ICOAPI_TOKEN`: every request, including WebSockets, must send `Authorization: Bearer <token>`. A WebSocket, or a link that a browser opens without headers (`GET`), can use the query parameter `access_token` instead; the header wins if both are sent. Refusals are `401`. `GET /api/v1/health`, which answers `{"status": "ok"}` without hardware, and CORS preflights need no token. Prefer the header: a query string can end up in browser history and proxy logs.
+- `ICOAPI_ALLOWED_HOSTS`: comma separated `Host` names that the API answers to (a name without port matches on any port, `name:port` exactly, `*` anything). Any other host gets `400`. This protects against DNS rebinding when the API only listens on a local address.
+- `ICOAPI_CHECK_ORIGIN`: set to `1`, a changing request (`POST`, `PUT`, `PATCH`, `DELETE`) or a WebSocket handshake with an `Origin` header is refused with `403` unless the origin is in `VITE_API_ORIGINS` or is the host the request was made to. Requests without an `Origin` header (scripts, `curl`) are not affected. A reverse proxy that forwards a page's origin to the API must either have it listed in `VITE_API_ORIGINS` or leave this off.
+
+Use a token whenever the API listens on an address other than `127.0.0.1`.
+
 ### Logging Settings
 
 ```ini

@@ -7,6 +7,7 @@ import re
 import shutil
 import sys
 from collections.abc import Iterable
+from pathlib import Path
 from urllib.parse import quote
 
 import numpy as np
@@ -92,8 +93,17 @@ def is_bundled():
 
 
 def get_application_dir() -> str:
-    """Get application directory"""
+    """Get application directory
 
+    ``ICOAPI_DATA_DIR`` names the folder itself (any absolute or relative
+    path, for example the data folder of a desktop app that starts the API).
+    Without it the folder is called ``VITE_APPLICATION_FOLDER`` (default
+    ``ICOdaq``) and lies in the user data directory of the operating system.
+    """
+
+    configured = os.getenv("ICOAPI_DATA_DIR", "").strip()
+    if configured:
+        return str(Path(configured).expanduser().absolute())
     name = os.getenv("VITE_APPLICATION_FOLDER", "ICOdaq")
     return user_data_dir(name, appauthor=False)
 
