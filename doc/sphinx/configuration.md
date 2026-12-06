@@ -69,6 +69,28 @@ VITE_APPLICATION_FOLDER=ICOdaq
 
 `VITE_APPLICATION_FOLDER` expects a single folder name and locates that folder under a certain path. We use the `user_data_dir()` from the package `platformdirs` to simplify this. The system always logs which folder is used for storage.
 
+`ICOAPI_DATA_DIR` names the storage folder itself, as any absolute or relative path (it wins over `VITE_APPLICATION_FOLDER`). Measurements, configuration and logs go below it (`measurements`, `config`, `logs`). Use it when another program starts the API and decides where its data lives, for example a desktop app.
+
+```ini
+ICOAPI_DATA_DIR=/var/lib/icodaq
+```
+
+### Access Control Settings
+
+By default the API accepts every request that reaches it, and there is no token for now. These settings are off by default and are read on every request:
+
+```ini
+ICOAPI_ALLOWED_HOSTS=127.0.0.1,localhost
+ICOAPI_CHECK_ORIGIN=1
+```
+
+- `ICOAPI_ALLOWED_HOSTS`: comma separated `Host` names that the API answers to (a name without port matches on any port, `name:port` exactly, `*` anything). Any other host gets `400`. This protects against DNS rebinding when the API only listens on a local address.
+- `ICOAPI_CHECK_ORIGIN`: set to `1`, a changing request (`POST`, `PUT`, `PATCH`, `DELETE`) or a WebSocket handshake with an `Origin` header is refused with `403` unless the origin is in `VITE_API_ORIGINS` or is the host the request was made to. Requests without an `Origin` header (scripts, `curl`) are not affected. A reverse proxy that forwards a page's origin to the API must either have it listed in `VITE_API_ORIGINS` or leave this off.
+
+`GET /api/v1/health` answers `{"status": "ok"}` without hardware, for a program that waits for the API to start.
+
+Without a token, only a local bind (`VITE_API_HOSTNAME=127.0.0.1`) keeps other machines out.
+
 ### Logging Settings
 
 ```ini

@@ -44,6 +44,7 @@ from icoapi.scripts.file_handling import (
     load_env_file,
 )
 from icoapi.utils.logging_setup import setup_logging
+from icoapi.utils.security import AccessGuard, cors_origins
 
 
 @asynccontextmanager
@@ -100,11 +101,12 @@ app.include_router(prefix=API_PREFIX, router=config_routes.router)
 
 
 logger = logging.getLogger(__name__)
-DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173,"
-origins = getenv("VITE_API_ORIGINS", DEFAULT_ORIGINS).split(",")
+# Added before CORS, so that the CORS headers are also on a refusal (a browser
+# page could not read a 401 otherwise)
+app.add_middleware(AccessGuard)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
