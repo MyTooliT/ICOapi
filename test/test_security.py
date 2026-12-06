@@ -72,68 +72,11 @@ class TestSettings:
 
     def test_values(self) -> None:
         found = settings(
-            ICOAPI_TOKEN=" secret ",
             ICOAPI_ALLOWED_HOSTS="127.0.0.1, LocalHost",
             ICOAPI_CHECK_ORIGIN="1",
         )
-        assert found.token == "secret"
         assert found.hosts == ("127.0.0.1", "localhost")
         assert found.check_origin
-
-
-class TestToken:
-    """The bearer token"""
-
-    def test_required_and_checked(self) -> None:
-        guard = settings(ICOAPI_TOKEN="secret")
-        missing = refusal(scope(), guard)
-        assert missing is not None and missing[0] == 401
-        assert missing[2] == {"WWW-Authenticate": "Bearer"}
-        wrong = refusal(scope(headers={"Authorization": "Bearer x"}), guard)
-        assert wrong is not None and wrong[0] == 401
-        other = refusal(
-            scope(headers={"Authorization": "Basic secret"}), guard
-        )
-        assert other is not None and other[0] == 401
-        assert (
-            refusal(scope(headers={"Authorization": "Bearer secret"}), guard)
-            is None
-        )
-
-    def test_query_token_only_for_links_and_websockets(self) -> None:
-        guard = settings(ICOAPI_TOKEN="secret")
-        assert refusal(scope(query="access_token=secret"), guard) is None
-        assert (
-            refusal(
-                scope(kind="websocket", query="access_token=secret"), guard
-            )
-            is None
-        )
-        post = refusal(
-            scope(method="POST", query="access_token=secret"), guard
-        )
-        assert post is not None and post[0] == 401
-
-    def test_header_wins_over_query(self) -> None:
-        guard = settings(ICOAPI_TOKEN="secret")
-        found = refusal(
-            scope(
-                headers={"Authorization": "Bearer x"},
-                query="access_token=secret",
-            ),
-            guard,
-        )
-        assert found is not None
-
-    def test_health_and_preflight_stay_open(self) -> None:
-        guard = settings(ICOAPI_TOKEN="secret")
-        assert refusal(scope(path="/api/v1/health"), guard) is None
-        assert refusal(scope(method="OPTIONS"), guard) is None
-        assert refusal(scope(method="POST", path="/api/v1/health"), guard)
-
-    def test_websocket_without_token_is_refused(self) -> None:
-        guard = settings(ICOAPI_TOKEN="secret")
-        assert refusal(scope(kind="websocket"), guard) is not None
 
 
 class TestHostAndOrigin:
@@ -211,20 +154,17 @@ class TestMiddleware:
         assert (await http.get("health")).json() == {"status": "ok"}
 
     @mark.anyio
-    async def test_token(self, http, monkeypatch: MonkeyPatch) -> None:
-        monkeypatch.setenv("ICOAPI_TOKEN", "secret")
-        assert (await http.get("health")).status_code == 200
-        refused = await http.get("state")
-        assert refused.status_code == 401
-        assert refused.headers["www-authenticate"] == "Bearer"
-        assert "token" in refused.json()["detail"]
-        # CORS headers on the refusal: a page can read it
-        cors = await http.get(
-            "state", headers={"Origin": "http://localhost:5173"}
+    async def test_refusal_carries_cors_headers(
+        self, http, monkeypatch: MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("ICOAPI_ALLOWED_HOSTS", "127.0.0.1")
+        refused = await http.get(
+            "health", headers={"Origin": "http://localhost:5173"}
         )
-        assert cors.status_code == 401
+        assert refused.status_code == 400
+        # a browser page can read the refusal
         assert (
-            cors.headers["access-control-allow-origin"]
+            refused.headers["access-control-allow-origin"]
             == "http://localhost:5173"
         )
 

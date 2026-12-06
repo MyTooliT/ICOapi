@@ -77,19 +77,19 @@ ICOAPI_DATA_DIR=/var/lib/icodaq
 
 ### Access Control Settings
 
-By default the API accepts every request that reaches it. These settings are all off by default and are read on every request:
+By default the API accepts every request that reaches it, and there is no token for now. These settings are off by default and are read on every request:
 
 ```ini
-ICOAPI_TOKEN=a-long-random-secret
 ICOAPI_ALLOWED_HOSTS=127.0.0.1,localhost
 ICOAPI_CHECK_ORIGIN=1
 ```
 
-- `ICOAPI_TOKEN`: every request, including WebSockets, must send `Authorization: Bearer <token>`. A WebSocket, or a link that a browser opens without headers (`GET`), can use the query parameter `access_token` instead; the header wins if both are sent. Refusals are `401`. `GET /api/v1/health`, which answers `{"status": "ok"}` without hardware, and CORS preflights need no token. Prefer the header: a query string can end up in browser history and proxy logs.
 - `ICOAPI_ALLOWED_HOSTS`: comma separated `Host` names that the API answers to (a name without port matches on any port, `name:port` exactly, `*` anything). Any other host gets `400`. This protects against DNS rebinding when the API only listens on a local address.
 - `ICOAPI_CHECK_ORIGIN`: set to `1`, a changing request (`POST`, `PUT`, `PATCH`, `DELETE`) or a WebSocket handshake with an `Origin` header is refused with `403` unless the origin is in `VITE_API_ORIGINS` or is the host the request was made to. Requests without an `Origin` header (scripts, `curl`) are not affected. A reverse proxy that forwards a page's origin to the API must either have it listed in `VITE_API_ORIGINS` or leave this off.
 
-Use a token whenever the API listens on an address other than `127.0.0.1`.
+`GET /api/v1/health` answers `{"status": "ok"}` without hardware, for a program that waits for the API to start.
+
+Without a token, only a local bind (`VITE_API_HOSTNAME=127.0.0.1`) keeps other machines out.
 
 ### Logging Settings
 

@@ -26,8 +26,7 @@ logger = logging.getLogger(__name__)
 async def health() -> dict[str, str]:
     """Check that the API is running
 
-    Needs neither hardware nor the access token (``ICOAPI_TOKEN``), so a
-    supervisor can wait for it.
+    Needs no hardware, so a supervisor can wait for it.
     """
 
     return {"status": "ok"}

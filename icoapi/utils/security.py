@@ -1,14 +1,10 @@
-"""Optional access control: bearer token, ``Host`` and ``Origin`` checks
+"""Optional access control: ``Host`` and ``Origin`` checks
 
 Everything is off by default, so existing setups (a lab network, ICOweb in a
 browser on another machine) keep working unchanged. It is switched on by
-environment variables, read on every request:
+environment variables, read on every request. (A bearer token is not part of
+this for now: field tests run without one.)
 
-``ICOAPI_TOKEN``
-    Every request, WebSocket included, must carry the token: either
-    ``Authorization: Bearer <token>`` or, for WebSockets and links that a
-    browser opens without headers, the query parameter ``access_token``.
-    ``GET /api/v1/health`` and CORS preflights stay open.
 ``ICOAPI_ALLOWED_HOSTS``
     Comma separated ``Host`` names (``127.0.0.1,localhost``, a name without
     port matches on any port; ``name:port`` matches exactly, ``*`` any). A
@@ -22,16 +18,13 @@ environment variables, read on every request:
 
 import os
 import re
-import secrets
 from collections.abc import Iterable
 from dataclasses import dataclass
-from urllib.parse import parse_qs
 
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-HEALTH_PATH = "/api/v1/health"
 MUTATING = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173,"
 _TRUE = {"1", "true", "yes", "on"}
@@ -47,7 +40,6 @@ def cors_origins() -> list[str]:
 class AccessSettings:
     """What the environment asks for"""
 
-    token: str | None
     hosts: tuple[str, ...]
     check_origin: bool
 
@@ -55,7 +47,7 @@ class AccessSettings:
     def active(self) -> bool:
         """Whether any check is switched on"""
 
-        return bool(self.token or self.hosts or self.check_origin)
+        return bool(self.hosts or self.check_origin)
 
     @classmethod
     def from_environment(cls) -> "AccessSettings":
@@ -67,7 +59,6 @@ class AccessSettings:
             if h.strip()
         )
         return cls(
-            token=os.getenv("ICOAPI_TOKEN", "").strip() or None,
             hosts=hosts,
             check_origin=os.getenv("ICOAPI_CHECK_ORIGIN", "").strip().lower()
             in _TRUE,
@@ -105,37 +96,6 @@ def origin_allowed(origin: str, host: str, allowed: Iterable[str]) -> bool:
     return value in known or value in (f"http://{host}", f"https://{host}")
 
 
-def _token_given(scope: Scope, headers: Headers) -> str | None:
-    header = headers.get("authorization")
-    if header is not None:
-        scheme, _, given = header.partition(" ")
-        return given.strip() if scheme.lower() == "bearer" else ""
-    # Links and WebSockets cannot set headers in a browser
-    if scope["type"] == "websocket" or scope["method"] == "GET":
-        query = parse_qs(scope.get("query_string", b"").decode("latin-1"))
-        values = query.get("access_token")
-        if values:
-            return values[0]
-    return None
-
-
-def _token_refusal(
-    scope: Scope, headers: Headers, token: str
-) -> tuple[int, str, dict[str, str]] | None:
-    if scope["type"] == "http" and (
-        scope["method"] == "OPTIONS"
-        or (scope["method"] == "GET" and scope["path"] == HEALTH_PATH)
-    ):
-        return None
-    given = _token_given(scope, headers)
-    bearer = {"WWW-Authenticate": "Bearer"}
-    if given is None:
-        return 401, "A bearer token is required", bearer
-    if not secrets.compare_digest(given.encode(), token.encode()):
-        return 401, "The access token is invalid", bearer
-    return None
-
-
 def refusal(
     scope: Scope, settings: AccessSettings
 ) -> tuple[int, str, dict[str, str]] | None:
@@ -154,9 +114,7 @@ def refusal(
         and not origin_allowed(origin, host, cors_origins())
     ):
         return 403, "This Origin is not allowed", {}
-    if settings.token is None:
-        return None
-    return _token_refusal(scope, headers, settings.token)
+    return None
 
 
 class AccessGuard:
