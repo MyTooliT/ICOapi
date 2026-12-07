@@ -24,7 +24,6 @@ sphinx_input_directory := "doc/sphinx"
 # Setup Python environment
 [group('setup')]
 setup:
-	uv venv --allow-existing
 	uv sync --all-extras
 
 # Reset CAN adapter (release it, flush buffers, search for networks again)
