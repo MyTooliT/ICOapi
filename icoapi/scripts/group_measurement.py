@@ -20,8 +20,8 @@ stays in the file, which is closed correctly.
 # -- Imports ------------------------------------------------------------------
 
 import asyncio
-from collections.abc import Awaitable, Callable
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -510,14 +510,16 @@ async def run_group_measurement(  # noqa: C901
                         units=measurement_state.units,
                     )
 
-            await _run_all([
-                asyncio.create_task(
-                    _stream_unit_guarded(
-                        run,
-                        instructions,
-                        measurement_state,
-                        failed_units,
-                        on_stream_opened,
+            await _run_all(
+                [
+                    asyncio.create_task(
+                        _stream_unit_guarded(
+                            run,
+                            instructions,
+                            measurement_state,
+                            failed_units,
+                            on_stream_opened,
+                        )
                     )
                     for run in runs
                 ]

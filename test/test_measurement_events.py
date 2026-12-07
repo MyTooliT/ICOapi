@@ -305,7 +305,10 @@ class TestMeasurementEvents:
 
         await fake_measurement.run(FakeStream([0.0, 0.5, 1.0]))
 
-        assert fake_measurement.channels == [Channel.RECORDING_STARTED, Channel.RECORDING_FINISHED]
+        assert fake_measurement.channels == [
+            Channel.RECORDING_STARTED,
+            Channel.RECORDING_FINISHED,
+        ]
         payload = fake_measurement.messenger.events[-1][1]
         file_path = fake_measurement.file_path
         assert payload == {
@@ -324,7 +327,10 @@ class TestMeasurementEvents:
 
         await fake_measurement.run(FakeStream([0.0, 0.1, 0.2]), time=None)
 
-        assert fake_measurement.channels == [Channel.RECORDING_STARTED, Channel.RECORDING_FINISHED]
+        assert fake_measurement.channels == [
+            Channel.RECORDING_STARTED,
+            Channel.RECORDING_FINISHED,
+        ]
 
     async def test_file_is_closed_when_measurement_stops(
         self, fake_measurement: Measurement
@@ -355,7 +361,10 @@ class TestMeasurementEvents:
 
         await fake_measurement.run(FakeStream([0.0, 0.1], failure=failure))
 
-        assert fake_measurement.channels == [Channel.RECORDING_STARTED, Channel.RECORDING_FAILED]
+        assert fake_measurement.channels == [
+            Channel.RECORDING_STARTED,
+            Channel.RECORDING_FAILED,
+        ]
         payload = fake_measurement.messenger.events[-1][1]
         file_path = fake_measurement.file_path
         assert payload["name"] == file_path.name
@@ -380,7 +389,10 @@ class TestMeasurementEvents:
         await asyncio.wait([task])
 
         assert task.cancelled()
-        assert fake_measurement.channels == [Channel.RECORDING_STARTED, Channel.RECORDING_FAILED]
+        assert fake_measurement.channels == [
+            Channel.RECORDING_STARTED,
+            Channel.RECORDING_FAILED,
+        ]
         payload = fake_measurement.messenger.events[-1][1]
         assert payload["error"]["type"] == "CancelledError"
 
@@ -499,9 +511,9 @@ class TestMeasurementEventsHardware:
         assert response.status_code == 200
         try:
             sleep(1)
-            assert [
-                channel for channel, _ in recording_event_bus.events
-            ] == [Channel.RECORDING_STARTED]
+            assert [channel for channel, _ in recording_event_bus.events] == [
+                Channel.RECORDING_STARTED
+            ]
         finally:
             assert client.post(stop).status_code == 200
 
