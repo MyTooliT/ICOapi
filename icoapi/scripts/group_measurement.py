@@ -508,6 +508,7 @@ async def run_group_measurement(  # noqa: C901
                         Channel.RECORDING_STARTED,
                         measurement_file_path,
                         units=measurement_state.units,
+                        trace=instructions.trace,
                     )
 
             await _run_all(
@@ -543,6 +544,7 @@ async def run_group_measurement(  # noqa: C901
             Channel.RECORDING_FINISHED,
             measurement_file_path,
             units=measurement_state.units,
+            trace=instructions.trace,
         )
 
     except StreamingTimeoutError as error:
@@ -553,6 +555,7 @@ async def run_group_measurement(  # noqa: C901
             general_messenger,
             measurement_file_path,
             failed_units[0] if failed_units else None,
+            instructions.trace,
         )
     except asyncio.CancelledError as error:
         logger.debug("Measurement cancelled")
@@ -562,6 +565,7 @@ async def run_group_measurement(  # noqa: C901
             measurement_file_path,
             error,
             units=measurement_state.units,
+            trace=instructions.trace,
         )
         raise
     except Exception as error:
@@ -572,6 +576,7 @@ async def run_group_measurement(  # noqa: C901
             general_messenger,
             measurement_file_path,
             failed_units[0] if failed_units else None,
+            instructions.trace,
         )
     finally:
         clients = len(measurement_state.clients)
@@ -581,12 +586,13 @@ async def run_group_measurement(  # noqa: C901
         await measurement_state.reset()
 
 
-async def _fail(
+async def _fail(  # noqa: PLR0917
     error: BaseException,
     measurement_state: MeasurementState,
     general_messenger: GeneralMessenger,
     measurement_file_path: Path,
     failed_unit: str | None = None,
+    trace: str | None = None,
 ) -> None:
     """Report a failed measurement"""
 
@@ -598,5 +604,6 @@ async def _fail(
         measurement_file_path,
         error,
         units=measurement_state.units,
+        trace=trace,
         failed_unit=failed_unit,
     )

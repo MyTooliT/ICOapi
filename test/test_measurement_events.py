@@ -172,7 +172,10 @@ class Measurement:
         self.messenger = RecordingMessenger(self.state, self.file_path)
 
     def run(
-        self, stream: FakeStream, time: int | None = 1
+        self,
+        stream: FakeStream,
+        time: int | None = 1,
+        trace: str | None = None,
     ) -> "asyncio.Task[None]":
         """Start measurement task"""
 
@@ -181,6 +184,7 @@ class Measurement:
             name=NAME,
             mac_address="00-11-22-33-44-55",
             time=time,
+            trace=trace,
             first=MeasurementInstructionChannel(sensor_id="acc"),
             second=disabled,
             third=disabled,
@@ -421,6 +425,22 @@ class TestMeasurementEvents:
                 "message": "Unable to open file",
             },
         }
+
+
+@mark.parametrize("failure", [None, TimeoutError("No data")])
+async def test_trace_is_part_of_every_event(
+    fake_measurement: Measurement, failure: Exception | None
+) -> None:
+    """The ``trace`` of the instructions is published unchanged"""
+
+    trace = "2f1c6a52-8d0e-4b7a-9c55-0d6f3b1e9a41"
+
+    await fake_measurement.run(
+        FakeStream([0.0, 0.5, 1.0], failure=failure), trace=trace
+    )
+
+    events = fake_measurement.messenger.events
+    assert [payload["trace"] for _, payload in events] == [trace, trace]
 
 
 def test_external_base_is_added_to_the_url(

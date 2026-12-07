@@ -214,8 +214,12 @@ class MeasurementInstructions:
             What differs between units (name of the unit -> instructions).
             Units that are not mentioned use the instructions above. The
             instructions above are the ones of every unit otherwise, apart
-            from `name`, `time`, `meta`, `wait_for_post_meta` and
-            `disconnect_after_measurement`, which are the same for all units.
+            from `name`, `time`, `meta`, `wait_for_post_meta`,
+            `disconnect_after_measurement` and `trace`, which are the same for
+            all units.
+        trace (str): ID chosen by the client to recognize the recording
+            across services (e.g. a UUIDv4). The API does not interpret it,
+            it only adds it to the events about the measurement.
     """
 
     name: str | None
@@ -234,6 +238,7 @@ class MeasurementInstructions:
     sensor_configuration: PCBSensorConfiguration | None = None
     unit_mac_addresses: dict[str, str] | None = None
     units: dict[str, UnitInstructions] | None = None
+    trace: str | None = None
 
 
 class DataValueModel(BaseModel, JSONEncoder):
