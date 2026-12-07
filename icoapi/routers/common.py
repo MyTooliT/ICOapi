@@ -22,6 +22,16 @@ router = APIRouter(tags=["General"])
 logger = logging.getLogger(__name__)
 
 
+@router.get("/health", status_code=status.HTTP_200_OK)
+async def health() -> dict[str, str]:
+    """Check that the API is running
+
+    Needs no hardware, so a supervisor can wait for it.
+    """
+
+    return {"status": "ok"}
+
+
 @router.get("/state", status_code=status.HTTP_200_OK)
 async def state() -> SystemStateModel:
     """Get system state"""
@@ -45,7 +55,7 @@ async def reset_can():
 
     try:
         await ICOsystemSingleton.reset()
-    except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+    except Exception as error:
         logger.error("Cannot reconnect to CAN network: %s", error)
 
 
