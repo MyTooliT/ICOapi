@@ -23,6 +23,11 @@ RUN uv sync --no-default-groups --no-editable
 
 FROM python:3.13-slim-bookworm
 
+# `python-can` needs the `ip` command to find SocketCAN interfaces
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends iproute2 \
+    && rm -rf /var/lib/apt/lists/*
+
 # The virtual environment has to keep the path it was created in
 COPY --from=build /app/.venv /app/.venv
 
@@ -35,5 +40,9 @@ VOLUME /data
 WORKDIR /app
 
 EXPOSE 33215
+
+# The slim image has neither `curl` nor `wget`
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"VITE_API_PORT\"]}/api/v1/health', timeout=3)"
 
 CMD ["icoapi"]
