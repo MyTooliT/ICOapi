@@ -28,6 +28,7 @@ class Channel(StrEnum):
     """
 
     STATE = "state"
+    RECORDING_STARTED = "recording/started"
     RECORDING_FINISHED = "recording/finished"
     RECORDING_FAILED = "recording/failed"
 
