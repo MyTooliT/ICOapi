@@ -319,6 +319,10 @@ class TestMQTTEventBus:
         bus = create_bus(fake)
 
         await bus.publish_event(
+            Channel.RECORDING_STARTED,
+            {"name": "test.hdf5", "size": None, "url": None},
+        )
+        await bus.publish_event(
             Channel.RECORDING_FINISHED,
             {"name": "test.hdf5", "size": 1234, "url": "/api/v1/files/test"},
         )
@@ -328,6 +332,12 @@ class TestMQTTEventBus:
         )
 
         assert fake.published == [
+            (
+                "icodaq/test/Recording/Started",
+                '{"name": "test.hdf5", "size": null, "url": null}',
+                1,
+                False,
+            ),
             (
                 "icodaq/test/Recording/Finished",
                 '{"name": "test.hdf5", "size": 1234, "url": "/api/v1/files/test"}',

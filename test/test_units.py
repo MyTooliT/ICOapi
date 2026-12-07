@@ -509,9 +509,10 @@ class TestMeasurement:
         await wait_until_stopped()
 
         assert [channel for channel, _ in recording_event_bus.events] == [
-            Channel.RECORDING_FAILED
+            Channel.RECORDING_STARTED,
+            Channel.RECORDING_FAILED,
         ]
-        payload = recording_event_bus.events[0][1]
+        payload = recording_event_bus.events[-1][1]
         assert payload["error"]["type"] == "StreamingTimeoutError"
         assert payload["failed_unit"] == UNITS[1]
         assert payload["size"] > 0
@@ -650,7 +651,7 @@ class TestMeasurementUnits:
         # Nothing is left after the measurement
         assert (await http.get("measurement")).json()["units"] is None
 
-        ((channel, payload),) = recording_event_bus.events
+        _, (channel, payload) = recording_event_bus.events
         assert channel == Channel.RECORDING_FINISHED
         assert payload["units"] == running
 
@@ -676,7 +677,7 @@ class TestMeasurementUnits:
         await http.post("measurement/start", json=instructions(time=None))
         await wait_until_stopped()
 
-        ((channel, payload),) = recording_event_bus.events
+        _, (channel, payload) = recording_event_bus.events
         assert channel == Channel.RECORDING_FAILED
         assert [item["source"] for item in payload["units"]] == [
             "Test-STH",
@@ -717,7 +718,7 @@ class TestMeasurementUnits:
         assert unit["unit"] == UNITS[0]
         assert unit["source"] == "Test-STH"
         assert unit["stu_mac_address"] and unit["sth_mac_address"]
-        ((_, payload),) = recording_event_bus.events
+        _, (_, payload) = recording_event_bus.events
         assert payload["units"] == [unit]
 
     async def test_without_the_feature(
@@ -745,7 +746,7 @@ class TestMeasurementUnits:
         assert response.json()["data"]["units"] is None
         await wait_until_stopped()
 
-        ((_, payload),) = recording_event_bus.events
+        _, (_, payload) = recording_event_bus.events
         assert "units" not in payload
         await ICOsystemSingleton.disconnect()
 

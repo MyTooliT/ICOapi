@@ -103,7 +103,10 @@ async def fixture_recorded(request, tmp_path: Path, monkeypatch: MonkeyPatch):
     set_format(monkeypatch, request.param)
     fake = Measurement(tmp_path, monkeypatch)
     await fake.run(FakeStream([100.0, 100.5, 101.0]))
-    assert fake.channels == [Channel.RECORDING_FINISHED]
+    assert fake.channels == [
+        Channel.RECORDING_STARTED,
+        Channel.RECORDING_FINISHED,
+    ]
     assert is_bundle_file(fake.file_path) == (request.param == "bundle")
     return fake.file_path
 
@@ -264,7 +267,7 @@ class TestRecording:
         await fake.run(FakeStream([0.0]))
 
         assert fake.channels == [Channel.RECORDING_FAILED]
-        assert fake.messenger.events[0][1]["size"] is None
+        assert fake.messenger.events[-1][1]["size"] is None
 
     async def test_failure_without_data(
         self, tmp_path: Path, monkeypatch: MonkeyPatch
@@ -275,7 +278,10 @@ class TestRecording:
         fake = Measurement(tmp_path, monkeypatch)
         await fake.run(FakeStream([], failure=TimeoutError("No data")))
 
-        assert fake.channels == [Channel.RECORDING_FAILED]
+        assert fake.channels == [
+            Channel.RECORDING_STARTED,
+            Channel.RECORDING_FAILED,
+        ]
         assert fake.messenger.file_usable_when_stopped == [True]
         with raises(AccelerationDataNotFoundError):
             get_file_data(str(fake.file_path))

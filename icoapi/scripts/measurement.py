@@ -694,8 +694,9 @@ def create_recording_payload(
     error: BaseException | None = None,
     units: list[MeasurementUnit] | None = None,
     failed_unit: str | None = None,
+    file_complete: bool = True,
 ) -> dict[str, Any]:
-    """Create the payload of an event about a finished measurement
+    """Create the payload of an event about a measurement
 
     Args:
 
@@ -711,27 +712,36 @@ def create_recording_payload(
         failed_unit:
             The unit whose stream caused the error (if it is known)
 
+        file_complete:
+            ``False`` while the file is still being written: size and route
+            are then ``None``
+
     Returns:
 
-        Dictionary with the name of the measurement file, its size in bytes
-        and the route to download it. The size and the route are ``None`` if
-        the file does not exist (e.g. because the measurement failed before
-        the file was created). The error (type and message) is only part of
-        the payload if there was an error. The list ``units`` (see
-        :class:`~icoapi.models.models.MeasurementUnit`) is only part of the
-        payload with multi STU support: Every unit has the name of its source
-        in the file.
+        Dictionary with the name of the measurement file, its size in bytes and
+        the URL to download it: a route, prefixed with the environment variable
+        ``ICOAPI_EXTERNAL_BASE`` if that is set. The size and the URL are
+        ``None`` if the file is not complete or does not exist (e.g. because
+        the measurement failed before the file was created). The error (type
+        and message) is only part of the payload if there was an error. The
+        list ``units`` (see :class:`~icoapi.models.models.MeasurementUnit`) is
+        only part of the payload with multi STU support: Every unit has the
+        name of its source in the file.
 
     """
 
     name = measurement_file_path.name
     payload: dict[str, Any] = {"name": name, "size": None, "url": None}
 
-    try:
-        payload["size"] = measurement_file_path.stat().st_size
-        payload["url"] = get_file_download_route(name)
-    except OSError:
-        pass
+    if file_complete:
+        try:
+            payload["size"] = measurement_file_path.stat().st_size
+            external_base = os.getenv("ICOAPI_EXTERNAL_BASE", "").strip()
+            payload["url"] = external_base.rstrip(
+                "/"
+            ) + get_file_download_route(name)
+        except OSError:
+            pass
 
     if error is not None:
         payload["error"] = {
@@ -755,12 +765,16 @@ async def publish_recording_event(  # noqa: PLR0917
     units: list[MeasurementUnit] | None = None,
     failed_unit: str | None = None,
 ) -> None:
-    """Publish that the measurement finished (or failed) on all event buses"""
+    """Publish that the measurement started, finished or failed"""
 
     await general_messenger.publish_event(
         channel,
         create_recording_payload(
-            measurement_file_path, error, units, failed_unit
+            measurement_file_path,
+            error,
+            units,
+            failed_unit,
+            file_complete=channel != Channel.RECORDING_STARTED,
         ),
     )
 
@@ -826,6 +840,12 @@ async def run_measurement(  # noqa: C901, PLR0912, PLR0915
             ) as stream:
                 logger.info(
                     "Opened measurement stream: <%s>", measurement_file_path
+                )
+                await publish_recording_event(
+                    general_messenger,
+                    Channel.RECORDING_STARTED,
+                    measurement_file_path,
+                    units=measurement_state.units,
                 )
 
                 counter: int = 0

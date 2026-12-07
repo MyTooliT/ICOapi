@@ -305,8 +305,11 @@ class TestMeasurementEvents:
 
         await fake_measurement.run(FakeStream([0.0, 0.5, 1.0]))
 
-        assert fake_measurement.channels == [Channel.RECORDING_FINISHED]
-        payload = fake_measurement.messenger.events[0][1]
+        assert fake_measurement.channels == [
+            Channel.RECORDING_STARTED,
+            Channel.RECORDING_FINISHED,
+        ]
+        payload = fake_measurement.messenger.events[-1][1]
         file_path = fake_measurement.file_path
         assert payload == {
             "name": file_path.name,
@@ -324,7 +327,10 @@ class TestMeasurementEvents:
 
         await fake_measurement.run(FakeStream([0.0, 0.1, 0.2]), time=None)
 
-        assert fake_measurement.channels == [Channel.RECORDING_FINISHED]
+        assert fake_measurement.channels == [
+            Channel.RECORDING_STARTED,
+            Channel.RECORDING_FINISHED,
+        ]
 
     async def test_file_is_closed_when_measurement_stops(
         self, fake_measurement: Measurement
@@ -355,8 +361,11 @@ class TestMeasurementEvents:
 
         await fake_measurement.run(FakeStream([0.0, 0.1], failure=failure))
 
-        assert fake_measurement.channels == [Channel.RECORDING_FAILED]
-        payload = fake_measurement.messenger.events[0][1]
+        assert fake_measurement.channels == [
+            Channel.RECORDING_STARTED,
+            Channel.RECORDING_FAILED,
+        ]
+        payload = fake_measurement.messenger.events[-1][1]
         file_path = fake_measurement.file_path
         assert payload["name"] == file_path.name
         assert payload["size"] == file_path.stat().st_size
@@ -380,8 +389,11 @@ class TestMeasurementEvents:
         await asyncio.wait([task])
 
         assert task.cancelled()
-        assert fake_measurement.channels == [Channel.RECORDING_FAILED]
-        payload = fake_measurement.messenger.events[0][1]
+        assert fake_measurement.channels == [
+            Channel.RECORDING_STARTED,
+            Channel.RECORDING_FAILED,
+        ]
+        payload = fake_measurement.messenger.events[-1][1]
         assert payload["error"]["type"] == "CancelledError"
 
     async def test_failure_without_file(
@@ -399,7 +411,7 @@ class TestMeasurementEvents:
         await fake_measurement.run(FakeStream([0.0]))
 
         assert fake_measurement.channels == [Channel.RECORDING_FAILED]
-        payload = fake_measurement.messenger.events[0][1]
+        payload = fake_measurement.messenger.events[-1][1]
         assert payload == {
             "name": fake_measurement.file_path.name,
             "size": None,
@@ -409,6 +421,20 @@ class TestMeasurementEvents:
                 "message": "Unable to open file",
             },
         }
+
+
+def test_external_base_is_added_to_the_url(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    """``ICOAPI_EXTERNAL_BASE`` turns the route into a complete URL"""
+
+    monkeypatch.setenv("ICOAPI_EXTERNAL_BASE", "http://device.test:33215/")
+    file_path = tmp_path / "test.hdf5"
+    file_path.write_bytes(b"data")
+
+    assert create_recording_payload(file_path)["url"] == (
+        f"http://device.test:33215{API_PREFIX}/files/test.hdf5"
+    )
 
 
 def wait_until(condition: Callable[[], bool], timeout: float = 30.0) -> bool:
@@ -438,14 +464,16 @@ class TestMeasurementEventsHardware:
         assert wait_until(
             lambda: not client.get(str(measurement_prefix)).json()["running"]
         )
-        assert wait_until(lambda: recording_event_bus.events, timeout=10)
+        assert wait_until(
+            lambda: len(recording_event_bus.events) >= 2, timeout=10
+        )
         # A failure after the measurement would show up shortly afterwards
         sleep(0.5)
 
         assert [
             channel for channel, _payload in recording_event_bus.events
-        ] == [Channel.RECORDING_FINISHED]
-        payload = recording_event_bus.events[0][1]
+        ] == [Channel.RECORDING_STARTED, Channel.RECORDING_FINISHED]
+        payload = recording_event_bus.events[-1][1]
         name = payload["name"]
         try:
             assert name.startswith("Test Measurement__")
@@ -483,16 +511,20 @@ class TestMeasurementEventsHardware:
         assert response.status_code == 200
         try:
             sleep(1)
-            assert not recording_event_bus.events
+            assert [channel for channel, _ in recording_event_bus.events] == [
+                Channel.RECORDING_STARTED
+            ]
         finally:
             assert client.post(stop).status_code == 200
 
-        assert wait_until(lambda: recording_event_bus.events, timeout=10)
+        assert wait_until(
+            lambda: len(recording_event_bus.events) >= 2, timeout=10
+        )
         sleep(0.5)
 
         assert [
             channel for channel, _payload in recording_event_bus.events
-        ] == [Channel.RECORDING_FINISHED]
-        payload = recording_event_bus.events[0][1]
+        ] == [Channel.RECORDING_STARTED, Channel.RECORDING_FINISHED]
+        payload = recording_event_bus.events[-1][1]
         client.delete(f"files/{payload['name']}")
         assert payload["size"] > 0
