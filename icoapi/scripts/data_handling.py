@@ -24,6 +24,7 @@ from icoapi.models.models import (
     CloudConfig,
     EmbeddedFileInfo,
     HDF5NodeInfo,
+    MeasuredSensor,
     MeasurementInstructions,
     MetadataPrefix,
     ParsedHDF5FileContent,
@@ -787,6 +788,23 @@ def get_bundle_file_data(
         embedded_files=data.embedded_files,
         sources=data.sources,
     )
+
+
+def measured_sensors(sensor_df: pd.DataFrame) -> list[MeasuredSensor]:
+    """Get the sensors of the sensor data of a measurement file"""
+
+    sensors = []
+    for record in sensor_df.to_dict(orient="records"):
+        # Pandas stores a missing text (e.g. no sensor type) as NaN, if other
+        # sensors have a text in the same column
+        sensor = {
+            key: None if pd.isna(value) else value
+            for key, value in record.items()
+        }
+        # Old files do not have a dimension
+        sensor.setdefault("dimension", "")
+        sensors.append(MeasuredSensor.model_validate(sensor))
+    return sensors
 
 
 def downsample_min_max(data: pd.DataFrame, max_rows: int) -> pd.DataFrame:

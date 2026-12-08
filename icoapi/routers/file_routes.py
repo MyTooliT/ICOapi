@@ -26,7 +26,6 @@ from icoapi.models.models import (
     FileCloudDetails,
     FileCloudStatus,
     FileListResponseModel,
-    MeasuredSensor,
     MeasurementFileDetails,
     Metadata,
     MetadataPrefix,
@@ -41,6 +40,7 @@ from icoapi.scripts.data_handling import (
     AccelerationDataNotFoundError,
     downsample_min_max,
     get_file_data,
+    measured_sensors,
 )
 from icoapi.scripts.errors import (
     HTTP_404_FILE_NOT_FOUND_EXCEPTION,
@@ -285,13 +285,7 @@ async def get_analyzed_file(
     # sending the complete dataset takes forever
     async def data_generator() -> AsyncGenerator[str]:
         # First: yield metadata
-        sensors_raw = parsed_file_content.sensor_df.to_dict(orient="records")
-        for sensor_raw in sensors_raw:
-            if "dimension" not in sensor_raw:
-                sensor_raw["dimension"] = ""
-        sensors: list[MeasuredSensor] = [
-            MeasuredSensor(**sensor) for sensor in sensors_raw
-        ]
+        sensors = measured_sensors(parsed_file_content.sensor_df)
         embedded_files = [
             embedded_file.model_copy(
                 update={
@@ -512,10 +506,7 @@ async def get_file_meta(
     return ParsedMetadata(
         acceleration=data.acceleration_meta,
         pictures=data.pictures,
-        sensors=[
-            MeasuredSensor(**sensor)
-            for sensor in data.sensor_df.to_dict(orient="records")
-        ],
+        sensors=measured_sensors(data.sensor_df),
         embedded_files=embedded_files,
         sources=data.sources,
     )
