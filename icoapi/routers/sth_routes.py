@@ -3,6 +3,7 @@
 import logging
 from typing import Annotated
 
+from can import CanOperationError
 from fastapi import APIRouter, Body, Depends
 from icostate import ICOsystem
 from icostate.error import IncorrectStateError
@@ -129,7 +130,7 @@ async def sth(
         return [
             STHDeviceResponseModel.from_network(device) for device in devices
         ]
-    except NoResponseError as error:
+    except (NoResponseError, CanOperationError) as error:
         await ICOsystemSingleton.refresh_system_stu_connected(system, False)
         raise HTTP_502_CAN_NO_RESPONSE_EXCEPTION from error
 

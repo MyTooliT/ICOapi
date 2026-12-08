@@ -292,6 +292,15 @@ class TestSingleton:
         assert ICOsystemSingleton.selected is None
         assert bus.states[-1].can_status == CANStatus.NETWORK_FOUND
 
+    async def test_scan_keeps_connected_network(self, networks, bus) -> None:
+        """Adapters in use are not detected, but stay in the network list"""
+
+        networks.append(NETWORK_1)
+        await ICOsystemSingleton.startup(autoconnect=True)
+
+        networks.clear()
+        assert await ICOsystemSingleton.scan() == [NETWORK_1]
+
 
 class TestRoutes:
     """Test the ``/can`` endpoints"""
