@@ -575,6 +575,7 @@ class TestSources:
                 MetadataPrefix.POST, Metadata("1", "milling", {}), storage
             )
         client = MagicMock()
+        client.upload_file.return_value = SimpleNamespace(status_code=200)
         config: Any = SimpleNamespace(virtual_group_root="root")
 
         await upload_file(two.name, client, str(two.parent), config)
