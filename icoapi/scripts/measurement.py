@@ -689,13 +689,15 @@ async def mark_measurement_stopped(
     await general_messenger.push_messenger_update()
 
 
-def create_recording_payload(
+def create_recording_payload(  # noqa: PLR0917
     measurement_file_path: Path,
     error: BaseException | None = None,
     units: list[MeasurementUnit] | None = None,
     failed_unit: str | None = None,
+    file_complete: bool = True,
+    trace: str | None = None,
 ) -> dict[str, Any]:
-    """Create the payload of an event about a finished measurement
+    """Create the payload of an event about a measurement
 
     Args:
 
@@ -711,27 +713,40 @@ def create_recording_payload(
         failed_unit:
             The unit whose stream caused the error (if it is known)
 
+        file_complete:
+            ``False`` while the file is still being written: size and route
+            are then ``None``
+
+        trace:
+            The ID of the recording given in the instructions
+
     Returns:
 
-        Dictionary with the name of the measurement file, its size in bytes
-        and the route to download it. The size and the route are ``None`` if
-        the file does not exist (e.g. because the measurement failed before
-        the file was created). The error (type and message) is only part of
-        the payload if there was an error. The list ``units`` (see
-        :class:`~icoapi.models.models.MeasurementUnit`) is only part of the
-        payload with multi STU support: Every unit has the name of its source
-        in the file.
+        Dictionary with the name of the measurement file, its size in bytes and
+        the URL to download it: a route, prefixed with the environment variable
+        ``ICOAPI_EXTERNAL_BASE`` if that is set. The size and the URL are
+        ``None`` if the file is not complete or does not exist (e.g. because
+        the measurement failed before the file was created). The error (type
+        and message) is only part of the payload if there was an error. The
+        list ``units`` (see :class:`~icoapi.models.models.MeasurementUnit`) is
+        only part of the payload with multi STU support: Every unit has the
+        name of its source in the file. ``trace`` is only part of the payload
+        if it was given.
 
     """
 
     name = measurement_file_path.name
     payload: dict[str, Any] = {"name": name, "size": None, "url": None}
 
-    try:
-        payload["size"] = measurement_file_path.stat().st_size
-        payload["url"] = get_file_download_route(name)
-    except OSError:
-        pass
+    if file_complete:
+        try:
+            payload["size"] = measurement_file_path.stat().st_size
+            external_base = os.getenv("ICOAPI_EXTERNAL_BASE", "").strip()
+            payload["url"] = external_base.rstrip(
+                "/"
+            ) + get_file_download_route(name)
+        except OSError:
+            pass
 
     if error is not None:
         payload["error"] = {
@@ -744,6 +759,9 @@ def create_recording_payload(
     if failed_unit is not None:
         payload["failed_unit"] = failed_unit
 
+    if trace is not None:
+        payload["trace"] = trace
+
     return payload
 
 
@@ -754,13 +772,19 @@ async def publish_recording_event(  # noqa: PLR0917
     error: BaseException | None = None,
     units: list[MeasurementUnit] | None = None,
     failed_unit: str | None = None,
+    trace: str | None = None,
 ) -> None:
-    """Publish that the measurement finished (or failed) on all event buses"""
+    """Publish that the measurement started, finished or failed"""
 
     await general_messenger.publish_event(
         channel,
         create_recording_payload(
-            measurement_file_path, error, units, failed_unit
+            measurement_file_path,
+            error,
+            units,
+            failed_unit,
+            file_complete=channel != Channel.RECORDING_STARTED,
+            trace=trace,
         ),
     )
 
@@ -826,6 +850,13 @@ async def run_measurement(  # noqa: C901, PLR0912, PLR0915
             ) as stream:
                 logger.info(
                     "Opened measurement stream: <%s>", measurement_file_path
+                )
+                await publish_recording_event(
+                    general_messenger,
+                    Channel.RECORDING_STARTED,
+                    measurement_file_path,
+                    units=measurement_state.units,
+                    trace=instructions.trace,
                 )
 
                 counter: int = 0
@@ -982,6 +1013,7 @@ async def run_measurement(  # noqa: C901, PLR0912, PLR0915
             Channel.RECORDING_FINISHED,
             measurement_file_path,
             units=measurement_state.units,
+            trace=instructions.trace,
         )
 
     except StreamingTimeoutError as e:
@@ -994,6 +1026,7 @@ async def run_measurement(  # noqa: C901, PLR0912, PLR0915
             measurement_file_path,
             e,
             units=measurement_state.units,
+            trace=instructions.trace,
         )
     except asyncio.CancelledError as e:
         logger.debug(
@@ -1014,6 +1047,7 @@ async def run_measurement(  # noqa: C901, PLR0912, PLR0915
             measurement_file_path,
             e,
             units=measurement_state.units,
+            trace=instructions.trace,
         )
         raise asyncio.CancelledError from e
     except Exception as e:
@@ -1026,6 +1060,7 @@ async def run_measurement(  # noqa: C901, PLR0912, PLR0915
             measurement_file_path,
             e,
             units=measurement_state.units,
+            trace=instructions.trace,
         )
     finally:
         clients = len(measurement_state.clients)

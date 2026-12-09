@@ -21,6 +21,7 @@ stays in the file, which is closed correctly.
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -274,6 +275,7 @@ async def _stream_unit(
     run: UnitRun,
     instructions: MeasurementInstructions,
     measurement_state: MeasurementState,
+    on_stream_opened: Callable[[], Awaitable[None]],
 ) -> None:
     """Receive and store the data of one unit until the measurement ends"""
 
@@ -284,6 +286,7 @@ async def _stream_unit(
         run.streaming_configuration
     ) as stream:
         logger.info("Opened measurement stream of unit <%s>", run.unit.key)
+        await on_stream_opened()
 
         try:
             async for data, _ in stream:
@@ -340,6 +343,7 @@ async def _stream_unit_guarded(
     instructions: MeasurementInstructions,
     measurement_state: MeasurementState,
     failed_units: list[str],
+    on_stream_opened: Callable[[], Awaitable[None]],
 ) -> None:
     """Stream a unit and remember if its stream is the one that failed
 
@@ -347,7 +351,9 @@ async def _stream_unit_guarded(
     """
 
     try:
-        await _stream_unit(run, instructions, measurement_state)
+        await _stream_unit(
+            run, instructions, measurement_state, on_stream_opened
+        )
     except WriterError:
         raise
     except Exception:
@@ -490,11 +496,30 @@ async def run_group_measurement(  # noqa: C901
                     writer[run.name], run.streaming_configuration
                 )
 
+            opened_streams = 0
+
+            async def on_stream_opened() -> None:
+                # The measurement started once every unit is streaming
+                nonlocal opened_streams
+                opened_streams += 1
+                if opened_streams == len(runs):
+                    await publish_recording_event(
+                        general_messenger,
+                        Channel.RECORDING_STARTED,
+                        measurement_file_path,
+                        units=measurement_state.units,
+                        trace=instructions.trace,
+                    )
+
             await _run_all(
                 [
                     asyncio.create_task(
                         _stream_unit_guarded(
-                            run, instructions, measurement_state, failed_units
+                            run,
+                            instructions,
+                            measurement_state,
+                            failed_units,
+                            on_stream_opened,
                         )
                     )
                     for run in runs
@@ -519,6 +544,7 @@ async def run_group_measurement(  # noqa: C901
             Channel.RECORDING_FINISHED,
             measurement_file_path,
             units=measurement_state.units,
+            trace=instructions.trace,
         )
 
     except StreamingTimeoutError as error:
@@ -529,6 +555,7 @@ async def run_group_measurement(  # noqa: C901
             general_messenger,
             measurement_file_path,
             failed_units[0] if failed_units else None,
+            instructions.trace,
         )
     except asyncio.CancelledError as error:
         logger.debug("Measurement cancelled")
@@ -538,6 +565,7 @@ async def run_group_measurement(  # noqa: C901
             measurement_file_path,
             error,
             units=measurement_state.units,
+            trace=instructions.trace,
         )
         raise
     except Exception as error:
@@ -548,6 +576,7 @@ async def run_group_measurement(  # noqa: C901
             general_messenger,
             measurement_file_path,
             failed_units[0] if failed_units else None,
+            instructions.trace,
         )
     finally:
         clients = len(measurement_state.clients)
@@ -557,12 +586,13 @@ async def run_group_measurement(  # noqa: C901
         await measurement_state.reset()
 
 
-async def _fail(
+async def _fail(  # noqa: PLR0917
     error: BaseException,
     measurement_state: MeasurementState,
     general_messenger: GeneralMessenger,
     measurement_file_path: Path,
     failed_unit: str | None = None,
+    trace: str | None = None,
 ) -> None:
     """Report a failed measurement"""
 
@@ -574,5 +604,6 @@ async def _fail(
         measurement_file_path,
         error,
         units=measurement_state.units,
+        trace=trace,
         failed_unit=failed_unit,
     )

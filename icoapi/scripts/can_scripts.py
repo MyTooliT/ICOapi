@@ -86,8 +86,9 @@ def _discover() -> list[CANNetwork]:
             continue
         if not found and interface == "pcan" and platform == "darwin":
             logger.warning(
-                "No PCAN network found. On macOS the PCBUSB library is"
-                " required to detect PCAN adapters"
+                "No free PCAN network found. On macOS the PCBUSB library is"
+                " required to detect PCAN adapters, and adapters that are"
+                " already in use are not listed"
             )
         configurations.extend(found)
 

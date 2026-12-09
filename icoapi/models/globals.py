@@ -241,7 +241,16 @@ class ICOsystemSingleton:
     async def _scan(cls) -> None:
         """Search for CAN networks (caller must hold the lock)"""
 
-        cls.networks = await discover_can_networks()
+        networks = await discover_can_networks()
+        # Adapters in use are not reported by the drivers (e.g. PCAN on
+        # macOS), so keep the networks of the connected units
+        in_use = [unit.network for unit in cls._units.values()]
+        if cls._instance is not None and cls.selected is not None:
+            in_use.append(cls.selected)
+        for network in in_use:
+            if network not in networks:
+                networks.append(network)
+        cls.networks = networks
         logger.info("Found CAN networks: %s", cls.networks)
         if cls._instance is None and cls.status != CANStatus.ERROR:
             cls.status = (

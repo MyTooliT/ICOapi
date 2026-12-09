@@ -177,6 +177,7 @@ class MQTTEventBus(EventBus):
         base = settings.base_topic
         self._state_topic = f"{base}/State"
         self._topics = {
+            Channel.RECORDING_STARTED: f"{base}/Recording/Started",
             Channel.RECORDING_FINISHED: f"{base}/Recording/Finished",
             Channel.RECORDING_FAILED: f"{base}/Recording/Failed",
         }

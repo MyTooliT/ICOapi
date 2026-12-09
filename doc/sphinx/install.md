@@ -78,8 +78,10 @@ docker build -t icoapi .
 To run a container based on the image you can use the following command:
 
 ```sh
-docker run --network=host icoapi
+docker run --network=host -v icoapi-data:/data icoapi
 ```
+
+The API is configured with [environment variables](configuration.md) (`docker run -e NAME=value ...`). Measurements, configuration files and logs are stored in `/data`; the volume `icoapi-data` keeps them when the container is replaced.
 
 **Note:** The option `--network=host` is required to give the container access to the CAN adapter. As far as we know using the CAN adapter this way only works on a **Linux host**. For other **more secure options** to map the CAN adapter into the container, please take a look at:
 

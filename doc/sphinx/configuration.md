@@ -163,6 +163,7 @@ The API publishes to the following topics:
 | Topic                                       | Content                              | Retained |
 | ------------------------------------------- | ------------------------------------ | -------- |
 | `<MQTT_BASE_TOPIC>/State`                   | General state (as JSON)              | yes      |
+| `<MQTT_BASE_TOPIC>/Recording/Started`       | A measurement started (as JSON)      | no       |
 | `<MQTT_BASE_TOPIC>/Recording/Finished`      | A measurement finished (as JSON)     | no       |
 | `<MQTT_BASE_TOPIC>/Recording/Failed`        | A measurement failed (as JSON)       | no       |
 
@@ -172,12 +173,13 @@ The events about measurements are published with QoS 1. While the broker is unre
 
 - `name`: name of the measurement file
 - `size`: size of the measurement file in bytes
-- `url`: route to download the file with a `GET` request, e.g. `/api/v1/files/Test%20Measurement__2026-01-01_00-00-00.hdf5`. It does not contain the host: clients know the address of the device and add it.
+- `url`: URL to download the file with a `GET` request, e.g. `/api/v1/files/Test%20Measurement__2026-01-01_00-00-00.hdf5`. By default it is only the route, without host. Set `ICOAPI_EXTERNAL_BASE` to the address under which clients reach the API (e.g. `http://device.example.org:33215`, without `/api/v1`) to get a complete URL.
 - `error` (only for `Failed`): the `type` and `message` of the error that stopped the measurement
+- `trace` (only if given): the string `trace` of the measurement instructions, unchanged. Use it to match the events of a recording to the request that started it, e.g. with a UUIDv4.
 
-`size` and `url` are `null` if the measurement failed before the file was created. A measurement is `Finished` when it ends by reaching its time or by being stopped (`/api/v1/measurement/stop`). Every other end (streaming timeout, unexpected error, lost client connection, cancellation) is `Failed`, in which case the file (if it exists) contains the data measured until then. Requests that fail before the measurement starts (e.g. `/start` or `/execute` returning an error) do not publish an event.
+`Started` is published once the data stream is open (with several units: once all of them stream). A measurement that fails during its setup only publishes `Failed`. In `Started` events `size` and `url` are `null`, since the file is still being written. They are also `null` if the measurement failed before the file was created. A measurement is `Finished` when it ends by reaching its time or by being stopped (`/api/v1/measurement/stop`). Every other end (streaming timeout, unexpected error, lost client connection, cancellation) is `Failed`, in which case the file (if it exists) contains the data measured until then. Requests that fail before the measurement starts (e.g. `/start` or `/execute` returning an error) do not publish an event.
 
-Both events refer to the measurement data. Post-measurement metadata can be added to the file afterwards (`POST /api/v1/files/post_meta/{name}`), so download the file again if you need the metadata.
+`Finished` and `Failed` refer to the measurement data. Post-measurement metadata can be added to the file afterwards (`POST /api/v1/files/post_meta/{name}`), so download the file again if you need the metadata.
 
 Clients only read from the broker, everything a client wants to tell the API goes through the REST API. The API is the only publisher below its base topic, so give the accounts of all other clients read-only (subscribe) access to that topic in the ACL of the broker. The published data contains no secrets (CAN readiness, disk capacity, cloud status and the measurement status).
 

@@ -26,7 +26,6 @@ sphinx_input_directory := "doc/sphinx"
 setup:
 	# ICOremote is a git submodule (lib/ICOremote) until it is published
 	git submodule update --init --recursive
-	uv venv --allow-existing
 	uv sync --all-extras
 
 # Reset CAN adapter (release it, flush buffers, search for networks again)

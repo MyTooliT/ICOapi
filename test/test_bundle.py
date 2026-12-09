@@ -18,6 +18,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import h5py
+import pandas as pd
 from fastapi import HTTPException
 from icoschema import DatasetBundle
 from icoschema.v2 import (
@@ -47,6 +48,7 @@ from icoapi.scripts.bundle import is_bundle_file, source_name
 from icoapi.scripts.data_handling import (
     AccelerationDataNotFoundError,
     get_file_data,
+    measured_sensors,
 )
 from icoapi.scripts.features import (
     MULTI_STU_SUPPORT_VARIABLES,
@@ -103,7 +105,10 @@ async def fixture_recorded(request, tmp_path: Path, monkeypatch: MonkeyPatch):
     set_format(monkeypatch, request.param)
     fake = Measurement(tmp_path, monkeypatch)
     await fake.run(FakeStream([100.0, 100.5, 101.0]))
-    assert fake.channels == [Channel.RECORDING_FINISHED]
+    assert fake.channels == [
+        Channel.RECORDING_STARTED,
+        Channel.RECORDING_FINISHED,
+    ]
     assert is_bundle_file(fake.file_path) == (request.param == "bundle")
     return fake.file_path
 
@@ -264,7 +269,7 @@ class TestRecording:
         await fake.run(FakeStream([0.0]))
 
         assert fake.channels == [Channel.RECORDING_FAILED]
-        assert fake.messenger.events[0][1]["size"] is None
+        assert fake.messenger.events[-1][1]["size"] is None
 
     async def test_failure_without_data(
         self, tmp_path: Path, monkeypatch: MonkeyPatch
@@ -275,7 +280,10 @@ class TestRecording:
         fake = Measurement(tmp_path, monkeypatch)
         await fake.run(FakeStream([], failure=TimeoutError("No data")))
 
-        assert fake.channels == [Channel.RECORDING_FAILED]
+        assert fake.channels == [
+            Channel.RECORDING_STARTED,
+            Channel.RECORDING_FAILED,
+        ]
         assert fake.messenger.file_usable_when_stopped == [True]
         with raises(AccelerationDataNotFoundError):
             get_file_data(str(fake.file_path))
@@ -822,3 +830,29 @@ def test_downsample_min_max_covers_all_rows() -> None:
     assert len(reduced) <= 100_100
     assert gaps.max() <= 6
     assert reduced["timestamp"].iloc[-1] >= rows - 6
+
+
+def test_sensors_without_sensor_type() -> None:
+    """A sensor without type can be read together with typed sensors"""
+
+    sensor = {
+        "name": "Photodiode",
+        "sensor_id": "photo_01",
+        "unit": "-",
+        "dimension": "Light",
+        "phys_min": 0.0,
+        "phys_max": 1.0,
+        "volt_min": 0.0,
+        "volt_max": 3.3,
+    }
+    sensors = measured_sensors(
+        pd.DataFrame(
+            [
+                {**sensor, "sensor_type": "ADXL1001", "channel_number": 7},
+                {**sensor, "sensor_type": None},
+            ]
+        )
+    )
+
+    assert [entry.sensor_type for entry in sensors] == ["ADXL1001", None]
+    assert [entry.channel_number for entry in sensors] == [7, None]
