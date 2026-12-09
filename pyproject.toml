@@ -65,14 +65,16 @@ test = [
 ]
 
 [tool.uv.sources]
-# Until ICOremote is released (see docs/redesign/plans/REMOTE-TARGET.md)
-icoremote = { path = "../ICOremote", editable = true }
+# ICOremote is a git submodule until it is published (git submodule update --init)
+icoremote = { path = "lib/ICOremote", editable = true }
 
 [project.scripts]
 icoapi = "icoapi.api:main"
 
 [tool.ruff]
 line-length = 79
+# The submodule has its own checks
+extend-exclude = ["lib"]
 
 [tool.ruff.format]
 docstring-code-format = true
@@ -107,7 +109,7 @@ ignore = [
 [tool.mypy]
 ignore_missing_imports = true
 # Local PyInstaller output contains duplicate module names
-exclude = ["^build/", "^dist/", "^\\.venv/"]
+exclude = ["^build/", "^dist/", "^\\.venv/", "^lib/"]
 
 [tool.pytest]
 addopts = [
