@@ -4,11 +4,13 @@ The code is in :mod:`icoremote.trident`; this module keeps the names that
 ICOapi imports.
 """
 
-from icoremote.trident.client import (
+from icoremote.trident import (
     AuthorizationError,
-    FileUploadDetails,
     HostNotFoundError,
     PresignError,
+)
+from icoremote.trident.client import (
+    FileUploadDetails,
     RemoteObjectDetails,
     RemoteObjectListDetails,
     StorageClient,

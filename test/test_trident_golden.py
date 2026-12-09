@@ -559,7 +559,7 @@ async def test_authenticate(connected: Environment, http) -> None:
 async def test_authenticate_wrong_credentials(
     connected: Environment, http
 ) -> None:
-    """Pinned: how a failed login of the old client is answered"""
+    """Fixed (Q8): a failed login of the old client is answered with 502"""
 
     connected.fake.login_status = 401
 
