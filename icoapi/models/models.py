@@ -269,6 +269,8 @@ class FileCloudStatus(StrEnum):
     UP_TO_DATE = "up_to_date"
     ERROR = "error"
     CREATED = "created"
+    REMOTE_CHANGED = "remote_changed"
+    """The object on an S3 target changed (and the local file is not newer)"""
 
 
 @dataclass
@@ -403,11 +405,16 @@ class ControlResponse:
 
 @dataclass
 class Feature:
-    """Trident feature"""
+    """Remote target feature (the name is from the time of Trident only)"""
 
     enabled: bool
     healthy: bool
     manage_url: str | None = None
+    backend: str | None = None
+    """``"s3"`` for an S3 target (``None``: Trident or no target)"""
+    can_read: bool | None = None
+    can_write: bool | None = None
+    """What the credentials of an S3 target may do (known after a test)"""
 
 
 @unique

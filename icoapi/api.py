@@ -14,9 +14,7 @@ from starlette.middleware.cors import CORSMiddleware
 from icoapi.models.globals import (
     ICOsystemSingleton,
     MeasurementSingleton,
-    get_dataspace_config,
     get_messenger,
-    setup_trident,
 )
 from icoapi.models.mqtt_event_bus import create_mqtt_event_bus
 from icoapi.routers import (
@@ -27,6 +25,7 @@ from icoapi.routers import (
     file_routes,
     log_routes,
     measurement_routes,
+    remote_routes,
     sensor_routes,
     sth_routes,
     stu_routes,
@@ -43,6 +42,7 @@ from icoapi.scripts.file_handling import (
     is_bundled,
     load_env_file,
 )
+from icoapi.scripts.remote import setup_remote
 from icoapi.utils.logging_setup import setup_logging
 from icoapi.utils.security import AccessGuard, cors_origins
 
@@ -64,15 +64,7 @@ async def lifespan(application: FastAPI):
             logger.error("MQTT is disabled: cannot start MQTT: %s", e)
             mqtt_bus = None
     try:
-        config = get_dataspace_config()
-        if config.enabled:
-            if config.connector == "trident":
-                await setup_trident()
-            else:
-                logger.warning("Connector %s not supported", config.connector)
-        else:
-            logger.info("Cloud disabled")
-
+        await setup_remote()
     except Exception as e:
         logger.error("Error when setting up Trident: %s", e)
     await ICOsystemSingleton.startup(autoconnect=is_can_autoconnect())
@@ -94,6 +86,7 @@ app.include_router(prefix=API_PREFIX, router=sth_routes.router)
 app.include_router(prefix=API_PREFIX, router=common.router)
 app.include_router(prefix=API_PREFIX, router=file_routes.router)
 app.include_router(prefix=API_PREFIX, router=cloud_routes.router)
+app.include_router(prefix=API_PREFIX, router=remote_routes.router)
 app.include_router(prefix=API_PREFIX, router=measurement_routes.router)
 app.include_router(prefix=API_PREFIX, router=log_routes.router)
 app.include_router(prefix=API_PREFIX, router=sensor_routes.router)
