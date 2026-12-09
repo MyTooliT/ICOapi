@@ -1,0 +1,85 @@
+{
+  "api": {
+    "body": [
+      {
+        "access_total_count": 0,
+        "access_week_count": 0,
+        "active_offerings_count": 0,
+        "author": "user",
+        "bucket": "common",
+        "created_at": "2026-01-01T00:00:00Z",
+        "description": null,
+        "etag": null,
+        "id": 1,
+        "last_access_time": null,
+        "last_status": "available",
+        "last_status_time": "2026-01-01T00:00:00Z",
+        "metadata": {},
+        "name": "a.hdf5",
+        "objectname": "a.hdf5",
+        "origin": "api",
+        "s3_lastmodified": "2026-01-01T00:00:00Z",
+        "s3_size": 7,
+        "secrets_count": 0,
+        "type": "file",
+        "virtual_group": null
+      },
+      {
+        "access_total_count": 0,
+        "access_week_count": 0,
+        "active_offerings_count": 0,
+        "author": "user",
+        "bucket": "common",
+        "created_at": "2026-01-01T00:00:00Z",
+        "description": null,
+        "etag": null,
+        "id": 2,
+        "last_access_time": null,
+        "last_status": "available",
+        "last_status_time": "2026-01-01T00:00:00Z",
+        "metadata": {},
+        "name": "b.hdf5",
+        "objectname": "b.hdf5",
+        "origin": "api",
+        "s3_lastmodified": "2026-01-01T00:00:00Z",
+        "s3_size": 7,
+        "secrets_count": 0,
+        "type": "file",
+        "virtual_group": null
+      }
+    ],
+    "status": 200
+  },
+  "trident": [
+    {
+      "body_bytes": 30,
+      "body_sha256": "60453bac07e71a33374dcc4399a9d8ceac52146053078e5ec43c6294ec5d0278",
+      "headers": {
+        "accept": "*/*",
+        "accept-encoding": "gzip, deflate",
+        "authorization": "Bearer access-1",
+        "connection": "keep-alive",
+        "content-length": "30",
+        "content-type": "application/json"
+      },
+      "json": {
+        "refresh_token": "refresh-1"
+      },
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "raw": "{\"refresh_token\": \"refresh-1\"}"
+    },
+    {
+      "body_bytes": 0,
+      "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "headers": {
+        "accept": "*/*",
+        "accept-encoding": "gzip, deflate",
+        "authorization": "Bearer access-2",
+        "connection": "keep-alive"
+      },
+      "method": "GET",
+      "path": "/api/v1/management/files"
+    }
+  ]
+}

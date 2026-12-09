@@ -1,0 +1,84 @@
+{
+  "api": {
+    "body": {
+      "detail": "Could not upload to dataspace. Most likely, this results from a duplicate entry."
+    },
+    "status": 500
+  },
+  "trident": [
+    {
+      "body_bytes": 30,
+      "body_sha256": "60453bac07e71a33374dcc4399a9d8ceac52146053078e5ec43c6294ec5d0278",
+      "headers": {
+        "accept": "*/*",
+        "accept-encoding": "gzip, deflate",
+        "authorization": "Bearer access-1",
+        "connection": "keep-alive",
+        "content-length": "30",
+        "content-type": "application/json"
+      },
+      "json": {
+        "refresh_token": "refresh-1"
+      },
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "raw": "{\"refresh_token\": \"refresh-1\"}"
+    },
+    {
+      "body_bytes": 670,
+      "body_sha256": "87f2248cc083809f6ae0ffbdd27bee340d4b1cb560d6788ded40c3c5aef5a423",
+      "headers": {
+        "accept": "*/*",
+        "accept-encoding": "gzip, deflate",
+        "authorization": "Bearer access-2",
+        "connection": "keep-alive",
+        "content-length": "670",
+        "content-type": "application/json"
+      },
+      "json": {
+        "author": null,
+        "description": null,
+        "expiresInSeconds": 600,
+        "key": "measurement.hdf5",
+        "metadata": {
+          "attributes": {
+            "CLASS": "TABLE",
+            "FIELD_0_FILL": 0,
+            "FIELD_0_NAME": "counter",
+            "FIELD_1_FILL": 0.0,
+            "FIELD_1_NAME": "timestamp",
+            "FIELD_2_FILL": 0.0,
+            "FIELD_2_NAME": "first",
+            "NROWS": 1,
+            "TITLE": "",
+            "VERSION": 2.7,
+            "post_metadata": {
+              "parameters": {
+                "wear": "low",
+                "wear_pictures": 1
+              },
+              "version": "1.0"
+            },
+            "pre_metadata": {
+              "parameters": {
+                "operator": "Test",
+                "tool": "T-100",
+                "tool_pictures": 2
+              },
+              "profile": "profile_a",
+              "version": "1.0"
+            }
+          },
+          "name": "acceleration",
+          "path": "/acceleration",
+          "type": "Table"
+        },
+        "name": "measurement.hdf5",
+        "virtual_group": "root/profile_a"
+      },
+      "method": "POST",
+      "path": "/api/v1/management/files",
+      "raw": "{\"key\": \"measurement.hdf5\", \"name\": \"measurement.hdf5\", \"description\": null, \"author\": null, \"expiresInSeconds\": 600, \"metadata\": {\"name\": \"acceleration\", \"type\": \"Table\", \"path\": \"/acceleration\", \"attributes\": {\"CLASS\": \"TABLE\", \"FIELD_0_FILL\": 0, \"FIELD_0_NAME\": \"counter\", \"FIELD_1_FILL\": 0.0, \"FIELD_1_NAME\": \"timestamp\", \"FIELD_2_FILL\": 0.0, \"FIELD_2_NAME\": \"first\", \"NROWS\": 1, \"TITLE\": \"\", \"VERSION\": 2.7, \"post_metadata\": {\"version\": \"1.0\", \"parameters\": {\"wear\": \"low\", \"wear_pictures\": 1}}, \"pre_metadata\": {\"version\": \"1.0\", \"profile\": \"profile_a\", \"parameters\": {\"tool\": \"T-100\", \"operator\": \"Test\", \"tool_pictures\": 2}}}}, \"virtual_group\": \"root/profile_a\"}"
+    }
+  ]
+}

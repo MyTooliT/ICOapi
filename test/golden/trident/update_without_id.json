@@ -1,0 +1,9 @@
+{
+  "api": {
+    "body": {
+      "detail": "File ID is required"
+    },
+    "status": 400
+  },
+  "trident": []
+}

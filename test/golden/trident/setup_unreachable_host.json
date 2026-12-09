@@ -1,0 +1,9 @@
+{
+  "api": {
+    "client": false,
+    "enabled": true,
+    "healthy": false,
+    "manage_url": null
+  },
+  "trident": []
+}

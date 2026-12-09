@@ -1,0 +1,32 @@
+{
+  "api": {
+    "body": {
+      "config_date": "2026-01-01T00:00:00+0000",
+      "config_name": "Test",
+      "config_version": "1.0.0",
+      "schema_name": "dataspace_schema",
+      "schema_version": "1.0.0"
+    },
+    "status": 200
+  },
+  "trident": [
+    {
+      "body_bytes": 42,
+      "body_sha256": "f35a705bfc39124f52d77a93f64d74659c3a4b7194ec39fc96103caea283db25",
+      "headers": {
+        "accept": "*/*",
+        "accept-encoding": "gzip, deflate",
+        "connection": "keep-alive",
+        "content-length": "42",
+        "content-type": "application/json"
+      },
+      "json": {
+        "password": "secret",
+        "username": "user"
+      },
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "raw": "{\"username\": \"user\", \"password\": \"secret\"}"
+    }
+  ]
+}
