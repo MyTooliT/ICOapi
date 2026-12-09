@@ -26,6 +26,17 @@ def parse_cloud_timestamp(timestamp: str | None) -> datetime:
     return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
 
 
+def file_md5(file_path: str, chunk_size: int = 1 << 20) -> str:
+    """MD5 of a file, read in chunks (a recording can be larger than the
+    memory of an edge device)"""
+
+    digest = hashlib.md5()
+    with open(file_path, "rb") as f:
+        while chunk := f.read(chunk_size):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def get_cloud_details(
     file_path: str,
     filename: str,
@@ -70,9 +81,7 @@ def get_cloud_details(
 
     if latest_match.last_status == "available":
         if local_modified > cloud_modified:
-            local_hash = None
-            with open(file_path, "rb") as f:
-                local_hash = hashlib.md5(f.read()).hexdigest()
+            local_hash = file_md5(file_path)
             if local_hash != latest_match.etag:
                 cloud_details.status = FileCloudStatus.OUTDATED
             else:

@@ -174,3 +174,20 @@ def test_several_matches_are_an_error(local: Path) -> None:
 
     with raises(ValueError, match="Multiple non-deleted matches"):
         details(local, remote(1), remote(2))
+
+
+def test_md5_is_read_in_chunks(tmp_path: Path) -> None:
+    """Fixed (Q11): the same MD5 as before, without reading the whole file
+    into memory at once"""
+
+    from icoapi.scripts.cloud_scripts import file_md5
+
+    path = tmp_path / "big.bin"
+    content = os.urandom(5000)
+    path.write_bytes(content)
+
+    assert (
+        file_md5(str(path), chunk_size=1024)
+        == hashlib.md5(content).hexdigest()
+    )
+    assert file_md5(str(path)) == hashlib.md5(content).hexdigest()
