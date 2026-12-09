@@ -34,6 +34,18 @@ from icoapi.scripts.remote import setup_remote
 router = APIRouter(prefix="/cloud", tags=["Cloud Connection"])
 
 
+def check_put(response, what: str) -> None:
+    """502 if the PUT of the file to the presigned URL was not accepted"""
+
+    status_code = getattr(response, "status_code", 200)
+    if status_code // 100 != 2:
+        logger.error("The %s of the file failed: HTTP %s", what, status_code)
+        raise HTTPException(
+            status_code=HTTP_502_BAD_GATEWAY,
+            detail=f"The {what} of the file failed (HTTP {status_code}).",
+        )
+
+
 def get_config_unless_s3() -> CloudConfig | None:
     """The Trident configuration; ``None`` with an S3 target (it has none)"""
 
@@ -117,9 +129,10 @@ async def upload_file(
             upload_details.virtual_group = vg
 
         try:
-            client.upload_file(
+            response = client.upload_file(
                 os.path.join(measurement_dir, filename), upload_details
             )
+            check_put(response, "upload")
             logger.info("Successfully uploaded file <%s>", filename)
         except PresignError as e:
             raise HTTP_500_CLOUD_UPLOAD_PRESIGN_EXCEPTION from e

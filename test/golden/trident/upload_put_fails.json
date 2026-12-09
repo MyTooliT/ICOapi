@@ -1,7 +1,9 @@
 {
   "api": {
-    "body": null,
-    "status": 200
+    "body": {
+      "detail": "The upload of the file failed (HTTP 500)."
+    },
+    "status": 502
   },
   "trident": [
     {

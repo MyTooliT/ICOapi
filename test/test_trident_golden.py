@@ -419,8 +419,7 @@ async def test_upload_rejected_by_trident(
 
 
 async def test_upload_put_fails(connected: Environment, http) -> None:
-    """Pinned (Q1): the answer is 200 although the PUT to the presigned URL
-    failed"""
+    """Fixed (Q1): a failed PUT to the presigned URL is answered with 502"""
 
     connected.fake.put_status = 500
     path = connected.measurement()
