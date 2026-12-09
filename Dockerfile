@@ -7,15 +7,17 @@ ENV UV_LINK_MODE=copy \
     UV_NO_CACHE=1 \
     UV_PYTHON_DOWNLOADS=never
 
+# ICOremote comes from its git repository (see `[tool.uv.sources]`)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Dependencies first: this layer is reused as long as they do not change
 # (`uv.lock` is not part of the repository: it is used if it exists)
 COPY pyproject.toml uv.loc[k] ./
-# ICOremote is a git submodule (a path source of pyproject.toml); the image
-# gets a regular copy of it, not an editable link to this folder
-COPY lib/ICOremote lib/ICOremote
-RUN uv sync --no-default-groups --no-install-project --no-editable
+RUN uv sync --no-default-groups --no-install-project
 
 # The API itself, installed into the environment (not linked to the sources)
 COPY README.md ./

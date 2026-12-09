@@ -27,7 +27,7 @@ sudo mkdir -p $INSTALL_DIR
 sudo chown $USER:$USER $INSTALL_DIR
 
 echo "Copying application files..."
-FILES_AND_DIRS=("$MODULE_NAME" "pyproject.toml" "README.md" "lib/ICOremote")
+FILES_AND_DIRS=("$MODULE_NAME" "pyproject.toml" "README.md")
 
 for ITEM in "${FILES_AND_DIRS[@]}"; do
   #cp -r "$ITEM" "$INSTALL_DIR"
@@ -43,8 +43,9 @@ fi
 
 source venv/bin/activate
 pip install --upgrade pip
-# ICOremote is a submodule (not on PyPI yet): install it first, the dependency is then satisfied
-pip install ./lib/ICOremote
+# ICOremote is not on PyPI: install it from its git repository first (needs git),
+# the dependency of icoapi is then satisfied
+pip install "git+https://github.com/MyTooliT/ICOremote.git@0.1.2"
 pip install .
 deactivate
 

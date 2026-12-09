@@ -65,16 +65,14 @@ test = [
 ]
 
 [tool.uv.sources]
-# ICOremote is a git submodule until it is published (git submodule update --init)
-icoremote = { path = "lib/ICOremote", editable = true }
+# ICOremote is not on PyPI: it comes from its public git repository
+icoremote = { git = "https://github.com/MyTooliT/ICOremote.git", tag = "0.1.2" }
 
 [project.scripts]
 icoapi = "icoapi.api:main"
 
 [tool.ruff]
 line-length = 79
-# The submodule has its own checks
-extend-exclude = ["lib"]
 
 [tool.ruff.format]
 docstring-code-format = true
@@ -109,7 +107,7 @@ ignore = [
 [tool.mypy]
 ignore_missing_imports = true
 # Local PyInstaller output contains duplicate module names
-exclude = ["^build/", "^dist/", "^\\.venv/", "^lib/"]
+exclude = ["^build/", "^dist/", "^\\.venv/"]
 
 [tool.pytest]
 addopts = [

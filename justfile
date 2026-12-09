@@ -24,8 +24,6 @@ sphinx_input_directory := "doc/sphinx"
 # Setup Python environment
 [group('setup')]
 setup:
-	# ICOremote is a git submodule (lib/ICOremote) until it is published
-	git submodule update --init --recursive
 	uv sync --all-extras
 
 # Reset CAN adapter (release it, flush buffers, search for networks again)
