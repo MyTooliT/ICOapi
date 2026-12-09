@@ -159,14 +159,8 @@ async def update_file(
         raise HTTPException(status_code=400, detail="File ID is required")
 
     try:
-        client.update_file(file_id, os.path.join(measurement_dir, filename))
-        logger.info(
-            "Successfully updated file <%s> with id <%i>", filename, file_id
-        )
-        return FileCloudDetails(
-            id=file_id,
-            status=FileCloudStatus.UP_TO_DATE,
-            upload_timestamp=None,
+        response = client.update_file(
+            file_id, os.path.join(measurement_dir, filename)
         )
     except PresignError as e:
         raise HTTPException(
@@ -177,6 +171,14 @@ async def update_file(
         raise HTTPException(
             status_code=500, detail="Error updating file"
         ) from e
+
+    check_put(response, "update")
+    logger.info(
+        "Successfully updated file <%s> with id <%i>", filename, file_id
+    )
+    return FileCloudDetails(
+        id=file_id, status=FileCloudStatus.UP_TO_DATE, upload_timestamp=None
+    )
 
 
 @router.post("/authenticate")

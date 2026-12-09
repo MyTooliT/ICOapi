@@ -494,7 +494,7 @@ async def test_update_without_id(connected: Environment, http) -> None:
 
 
 async def test_update_put_fails(connected: Environment, http) -> None:
-    """Pinned (Q2): the answer says "up to date" although the PUT failed"""
+    """Fixed (Q2): a failed PUT of an update is answered with 502"""
 
     connected.fake.put_status = 500
     path = connected.measurement()
