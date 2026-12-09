@@ -139,7 +139,9 @@ async def list_files_and_capacity(
         s3_status = await _s3_statuses(measurement_dir)
         if storage is not None:
             try:
-                cloud_files = storage.get_remote_objects().files
+                cloud_files = (
+                    await run_in_threadpool(storage.get_remote_objects)
+                ).files
             except HTTPException:
                 logger.error("Error listing cloud files")
             except Exception as e:

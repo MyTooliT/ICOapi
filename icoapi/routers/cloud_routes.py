@@ -4,6 +4,7 @@ import logging
 import os
 
 from fastapi import APIRouter, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from fastapi.params import Annotated, Body, Depends
 from starlette.status import HTTP_502_BAD_GATEWAY
 
@@ -92,9 +93,13 @@ async def upload_file(
         # The whole file is uploaded. Pre and post metadata are the same for
         # every source of a file, so the metadata of the first source
         # describes the file.
-        sources = list_sources(full_path) if is_bundle_file(full_path) else []
-        file_data = get_file_data(
-            full_path, sources[0].name if sources else None
+        sources = (
+            await run_in_threadpool(list_sources, full_path)
+            if is_bundle_file(full_path)
+            else []
+        )
+        file_data = await run_in_threadpool(
+            get_file_data, full_path, sources[0].name if sources else None
         )
         metadata = file_data.acceleration_meta
 
@@ -132,8 +137,10 @@ async def upload_file(
             upload_details.virtual_group = vg
 
         try:
-            response = client.upload_file(
-                os.path.join(measurement_dir, filename), upload_details
+            response = await run_in_threadpool(
+                client.upload_file,
+                os.path.join(measurement_dir, filename),
+                upload_details,
             )
             check_put(response, "upload")
             logger.info("Successfully uploaded file <%s>", filename)
@@ -162,8 +169,10 @@ async def update_file(
         raise HTTPException(status_code=400, detail="File ID is required")
 
     try:
-        response = client.update_file(
-            file_id, os.path.join(measurement_dir, filename)
+        response = await run_in_threadpool(
+            client.update_file,
+            file_id,
+            os.path.join(measurement_dir, filename),
         )
     except PresignError as e:
         raise HTTPException(
@@ -200,10 +209,10 @@ async def authenticate(
         )
         await setup_trident()
     else:
-        storage.revoke_auth()
+        await run_in_threadpool(storage.revoke_auth)
         await setup_trident()
         try:
-            storage.authenticate()
+            await run_in_threadpool(storage.authenticate)
         except HTTPException as e:
             logger.error(e)
         except HostNotFoundError as e:
@@ -231,7 +240,7 @@ async def get_cloud_files(
         return []
 
     try:
-        objects = storage.get_remote_objects()
+        objects = await run_in_threadpool(storage.get_remote_objects)
         return objects.files
     except Exception as e:
         logger.error("Error getting cloud files.")

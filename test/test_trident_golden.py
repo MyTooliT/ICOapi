@@ -19,9 +19,11 @@ diff: a change of a ``trident`` part is a change of the Trident interface.
 
 # -- Imports ------------------------------------------------------------------
 
+import asyncio
 import json
 import logging
 import os
+import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -628,3 +630,30 @@ async def test_file_list_with_cloud_status(
     }
 
     check_golden("file_list_with_cloud_status", api, connected.fake)
+
+
+# -- The event loop ------------------------------------------------------------
+
+
+async def test_upload_does_not_block_the_event_loop(
+    connected: Environment, http
+) -> None:
+    """Fixed (Q4): while the file is sent to Trident, other requests are
+    answered (the same requests are sent to Trident, see the goldens)"""
+
+    connected.fake.put_delay = 1.0
+    path = connected.measurement()
+    started = time.monotonic()
+
+    upload = asyncio.create_task(
+        http.post("cloud/upload", json={"filename": path.name})
+    )
+    await asyncio.sleep(0.2)
+    await http.get("health")
+    answered_after = time.monotonic() - started
+    response = await upload
+
+    assert response.status_code == 200
+    assert time.monotonic() - started >= 1.0
+    # With a blocked loop the answer only comes after the upload (1 s)
+    assert answered_after < 0.8
