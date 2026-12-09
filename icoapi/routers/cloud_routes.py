@@ -13,6 +13,7 @@ from icoapi.models.globals import (
     setup_trident,
 )
 from icoapi.models.models import CloudConfig, FileCloudDetails, FileCloudStatus
+from icoapi.models.remote import RemoteHandler
 from icoapi.models.trident import (
     AuthorizationError,
     FileUploadDetails,
@@ -28,8 +29,16 @@ from icoapi.scripts.errors import (
     HTTP_500_CLOUD_UPLOAD_PRESIGN_SPEC,
 )
 from icoapi.scripts.file_handling import get_measurement_dir
+from icoapi.scripts.remote import setup_remote
 
 router = APIRouter(prefix="/cloud", tags=["Cloud Connection"])
+
+
+def get_config_unless_s3() -> CloudConfig | None:
+    """The Trident configuration; ``None`` with an S3 target (it has none)"""
+
+    return None if RemoteHandler.is_s3() else get_dataspace_config()
+
 
 logger = logging.getLogger(__name__)
 
@@ -44,9 +53,19 @@ async def upload_file(
     filename: Annotated[str, Body(embed=True)],
     client: Annotated[StorageClient, Depends(get_trident_client)],
     measurement_dir: Annotated[str, Depends(get_measurement_dir)],
-    config: Annotated[CloudConfig, Depends(get_dataspace_config)],
+    config: Annotated[CloudConfig | None, Depends(get_config_unless_s3)],
 ):
     """Upload file to cloud storage"""
+
+    if RemoteHandler.is_s3():
+        # Same behavior as /remote/upload (the Files screen has one button)
+        from icoapi.routers import remote_routes  # noqa: PLC0415
+
+        await remote_routes.upload(
+            filename, RemoteHandler.store, measurement_dir
+        )
+        return
+    assert config is not None
 
     if client is None:
         logger.warning(
@@ -114,6 +133,15 @@ async def update_file(
     measurement_dir: Annotated[str, Depends(get_measurement_dir)],
 ) -> FileCloudDetails:
     """Update file in cloud storage"""
+    if RemoteHandler.is_s3():
+        from icoapi.routers import remote_routes  # noqa: PLC0415
+
+        await remote_routes.update(
+            filename, RemoteHandler.store, measurement_dir
+        )
+        return FileCloudDetails(
+            id=None, status=FileCloudStatus.UP_TO_DATE, upload_timestamp=None
+        )
     if file_id is None:
         raise HTTPException(status_code=400, detail="File ID is required")
 
@@ -144,6 +172,9 @@ async def authenticate(
 ):
     """Authenticate to cloud storage"""
 
+    if RemoteHandler.is_s3():
+        await setup_remote()
+        return
     if storage is None:
         logger.warning(
             "Tried to authenticate to cloud, but no cloud connection is"

@@ -424,3 +424,52 @@ async def test_download_unknown_or_bad_name(
 
     assert missing.status_code == 404
     assert outside.status_code == 400
+
+
+# -- Tests: the file list with an S3 target -----------------------------------
+
+
+async def test_file_list_has_the_s3_status(
+    connected: httpx.AsyncClient, data: Path
+) -> None:
+    """GET /files answers the status of every file against the target"""
+
+    path = write_file(data, "listed.hdf5", b"one")
+    write_file(data, "other.hdf5", b"two")
+    assert (
+        await connected.post("remote/upload", json={"filename": "listed.hdf5"})
+    ).status_code == 200
+
+    body = (await connected.get("files")).json()
+    cloud = {item["name"]: item["cloud"] for item in body["files"]}
+
+    assert cloud["listed.hdf5"]["status"] == "up_to_date"
+    assert cloud["listed.hdf5"]["upload_timestamp"]
+    assert cloud["other.hdf5"]["status"] == "not_uploaded"
+    path.write_bytes(b"changed")
+    body = (await connected.get("files")).json()
+    status = {i["name"]: i["cloud"]["status"] for i in body["files"]}
+    assert status["listed.hdf5"] == "outdated"
+
+
+async def test_cloud_routes_serve_an_s3_target(
+    connected: httpx.AsyncClient, data: Path
+) -> None:
+    """The routes of the Files screen work with an S3 target"""
+
+    path = write_file(data, "viacloud.hdf5", b"x")
+
+    assert (
+        await connected.post(
+            "cloud/upload", json={"filename": "viacloud.hdf5"}
+        )
+    ).status_code == 200
+    path.write_bytes(b"changed")
+    updated = await connected.post(
+        "cloud/update", json={"filename": "viacloud.hdf5", "file_id": None}
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["status"] == "up_to_date"
+    assert (await connected.post("cloud/authenticate")).status_code == 200
+    listing = (await connected.get("files")).json()["files"]
+    assert listing[0]["cloud"]["status"] == "up_to_date"

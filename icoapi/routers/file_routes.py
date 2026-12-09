@@ -15,10 +15,11 @@ from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.params import Depends
 from fastapi.responses import FileResponse, StreamingResponse
+from icoremote.sync import SyncStatus
 from starlette.responses import PlainTextResponse
 from tables import HDF5ExtError, NoSuchNodeError
 
-from icoapi.models.globals import get_trident_client
+from icoapi.models.globals import TridentHandler, get_trident_client
 from icoapi.models.models import (
     Dataset,
     EmbeddedFileDeleteResponse,
@@ -34,6 +35,7 @@ from icoapi.models.models import (
     ParsedMeasurement,
     ParsedMetadata,
 )
+from icoapi.models.remote import RemoteHandler
 from icoapi.models.trident import RemoteObjectDetails, StorageClient
 from icoapi.scripts.bundle import is_bundle_file, list_sources
 from icoapi.scripts.cloud_scripts import get_cloud_details
@@ -63,6 +65,7 @@ from icoapi.scripts.measurement import (
     open_metadata_storage,
     write_metadata,
 )
+from icoapi.scripts.remote import file_statuses
 
 router = APIRouter(prefix="/files", tags=["File Handling"])
 
@@ -81,6 +84,47 @@ def _source_names(file_path: str) -> list[str] | None:
         return None
 
 
+async def _s3_statuses(
+    measurement_dir: str,
+) -> dict[str, tuple[SyncStatus, str | None]] | None:
+    """Status of every file against an S3 target (``None``: no S3 target)
+
+    A target that does not answer gives every file the status ``error``, so
+    the list of files itself keeps working.
+    """
+
+    store = RemoteHandler.store
+    if store is None or not TridentHandler.feature.healthy:
+        return None
+    try:
+        return await run_in_threadpool(file_statuses, store, measurement_dir)
+    except Exception as error:
+        logger.error(
+            "Cannot get the status of the files on the target: %s", error
+        )
+        return {
+            name: (SyncStatus.ERROR, None)
+            for name in os.listdir(measurement_dir)
+        }
+
+
+def _s3_details(
+    status: tuple[SyncStatus, str | None] | None,
+) -> FileCloudDetails:
+    """The cloud details of a file for an S3 target (no numeric ID there)"""
+
+    if status is None:
+        return FileCloudDetails(
+            status=FileCloudStatus.NOT_UPLOADED, upload_timestamp=None, id=None
+        )
+    value, modified = status
+    return FileCloudDetails(
+        status=FileCloudStatus(value.value),
+        upload_timestamp=modified,
+        id=None,
+    )
+
+
 @router.get("")
 async def list_files_and_capacity(
     measurement_dir: Annotated[str, Depends(get_measurement_dir)],
@@ -92,6 +136,7 @@ async def list_files_and_capacity(
         capacity = get_disk_space_in_gib(get_drive_or_root_path())
         files_info: list[MeasurementFileDetails] = []
         cloud_files: list[RemoteObjectDetails] = []
+        s3_status = await _s3_statuses(measurement_dir)
         if storage is not None:
             try:
                 cloud_files = storage.get_remote_objects().files
@@ -120,9 +165,11 @@ async def list_files_and_capacity(
                         upload_timestamp=None,
                         id=None,
                     )
+                if s3_status is not None:
+                    cloud_details = _s3_details(s3_status.get(filename))
                 cloud_details = (
                     cloud_details
-                    if storage is not None
+                    if storage is not None or s3_status is not None
                     else FileCloudDetails(
                         status=FileCloudStatus.NOT_UPLOADED,
                         upload_timestamp=None,
