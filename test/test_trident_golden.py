@@ -31,8 +31,8 @@ import httpx
 import numpy as np
 import tables
 import yaml
+from icoremote.testing.fake_trident import BASE_PATH, FakeTrident
 from pytest import fixture
-from trident_fake import BASE_PATH, FakeTrident
 
 from icoapi.models.globals import TridentHandler, setup_trident
 from icoapi.models.models import Feature
