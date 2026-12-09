@@ -13,7 +13,6 @@ dependencies = [
   "fastapi>=0.115.7",
   "icostate>=0.26.0,<2",
   "icolyzer>=1.8.0",
-  "icoremote>=0.1.0,<1",
   "icoschema>=0.4.6,<1",
   "orjson>=3.11.0",
   "paho-mqtt>=2.1.0,<3",
@@ -42,6 +41,12 @@ requires-python = ">=3.13,<4"
 version = "0.3.6"
 
 [project.optional-dependencies]
+# ICOremote is not on PyPI, so it is not a dependency of the package: install it
+# from its git repository (see doc/sphinx/install.md). This extra is for
+# `uv sync`, which takes it from `[tool.uv.sources]`.
+remote = [
+  "icoremote>=0.1.0,<1",
+]
 dev = [
   "mypy>=2.1.0",
   "ruff>=0.17.4",

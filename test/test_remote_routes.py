@@ -473,3 +473,23 @@ async def test_cloud_routes_serve_an_s3_target(
     assert (await connected.post("cloud/authenticate")).status_code == 200
     listing = (await connected.get("files")).json()["files"]
     assert listing[0]["cloud"]["status"] == "up_to_date"
+
+
+def test_missing_icoremote_is_explained() -> None:
+    """ICOremote is not a PyPI dependency: without it the import says how to
+    install it"""
+
+    import subprocess
+    import sys
+
+    code = "import sys; sys.modules['icoremote'] = None; import icoapi"
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "ICOremote, which is not on PyPI" in result.stderr
+    assert "git+https://github.com/MyTooliT/ICOremote.git" in result.stderr

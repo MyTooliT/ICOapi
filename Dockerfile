@@ -17,12 +17,12 @@ WORKDIR /app
 # Dependencies first: this layer is reused as long as they do not change
 # (`uv.lock` is not part of the repository: it is used if it exists)
 COPY pyproject.toml uv.loc[k] ./
-RUN uv sync --no-default-groups --no-install-project
+RUN uv sync --no-default-groups --no-install-project --extra remote
 
 # The API itself, installed into the environment (not linked to the sources)
 COPY README.md ./
 COPY icoapi icoapi
-RUN uv sync --no-default-groups --no-editable
+RUN uv sync --no-default-groups --no-editable --extra remote
 
 # -- Runtime ------------------------------------------------------------------
 

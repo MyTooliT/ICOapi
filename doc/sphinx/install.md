@@ -17,8 +17,11 @@ This repository can be
 To install the [latest released version of the package](https://pypi.org/project/icoapi/) you can use the command:
 
 ```sh
+pip install "git+https://github.com/MyTooliT/ICOremote.git@0.1.2"
 pip install icoapi
 ```
+
+[ICOremote](https://github.com/MyTooliT/ICOremote) (the remote target and the Trident client) is not on PyPI, so it is installed first, from its git repository (this needs `git`). Without it `icoapi` stops at start with a message that says so.
 
 Afterwards you should be able to run the web API using the following command:
 
