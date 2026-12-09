@@ -22,8 +22,8 @@ from icoremote.errors import (
     ObjectNotFoundError,
     RemoteError,
 )
+from icoremote.s3.client import S3Credentials
 from icoremote.s3.store import S3Store
-from icoremote.secrets import S3Credentials
 from starlette.concurrency import run_in_threadpool
 
 from icoapi.models.globals import MeasurementSingleton, TridentHandler
