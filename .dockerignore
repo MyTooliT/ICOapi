@@ -4,9 +4,12 @@
 !uv.lock
 !README.md
 !icoapi
+!lib/ICOremote
 
 **/__pycache__
 **/*.pyc
 **/*.log
 **/.env
 **/.env.*
+**/.git
+lib/ICOremote/test

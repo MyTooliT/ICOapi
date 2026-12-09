@@ -11,7 +11,6 @@ import yaml
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from starlette.responses import FileResponse
 
-from icoapi.models.globals import TridentHandler, setup_trident
 from icoapi.models.models import (
     ConfigFile,
     ConfigFileBackup,
@@ -56,6 +55,7 @@ from icoapi.scripts.errors import (
     HTTP_500_CONFIG_WRITE_SPEC,
 )
 from icoapi.scripts.file_handling import get_config_dir
+from icoapi.scripts.remote import setup_remote, store_s3_secret
 
 router = APIRouter(prefix="/config", tags=["Configuration"])
 
@@ -304,12 +304,12 @@ async def upload_dataspace_file(
 
     header = get_info_header_from_yaml(parsed_yaml)
 
+    raw_content = store_s3_secret(parsed_yaml, raw_content)
     store_config(
         raw_content, config_dir, CONFIG_FILE_DEFINITIONS.DATASPACE.filename
     )
 
-    TridentHandler.client = None
-    await setup_trident()
+    await setup_remote()
 
     return header
 
@@ -423,7 +423,6 @@ async def restore_config_file(
     )
 
     if payload.filename == CONFIG_FILE_DEFINITIONS.DATASPACE.filename:
-        TridentHandler.client = None
-        await setup_trident()
-        logger.info("Trident client re-initialized")
+        await setup_remote()
+        logger.info("Remote target re-initialized")
     return {"detail": "Configuration restored successfully."}

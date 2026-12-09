@@ -13,7 +13,8 @@ dependencies = [
   "fastapi>=0.115.7",
   "icostate>=0.26.0,<2",
   "icolyzer>=1.8.0",
-  "icoschema>=0.4.3,<1",
+  "icoremote>=0.1.0,<1",
+  "icoschema>=0.4.6,<1",
   "orjson>=3.11.0",
   "paho-mqtt>=2.1.0,<3",
   "pandas>=3.0.3,<4",
@@ -63,11 +64,17 @@ test = [
   "pytest-sugar>=1.1.1",
 ]
 
+[tool.uv.sources]
+# ICOremote is a git submodule until it is published (git submodule update --init)
+icoremote = { path = "lib/ICOremote", editable = true }
+
 [project.scripts]
 icoapi = "icoapi.api:main"
 
 [tool.ruff]
 line-length = 79
+# The submodule has its own checks
+extend-exclude = ["lib"]
 
 [tool.ruff.format]
 docstring-code-format = true
@@ -102,7 +109,7 @@ ignore = [
 [tool.mypy]
 ignore_missing_imports = true
 # Local PyInstaller output contains duplicate module names
-exclude = ["^build/", "^dist/", "^\\.venv/"]
+exclude = ["^build/", "^dist/", "^\\.venv/", "^lib/"]
 
 [tool.pytest]
 addopts = [

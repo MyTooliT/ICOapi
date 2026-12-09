@@ -4,7 +4,6 @@
 
 import asyncio
 import logging
-from types import SimpleNamespace
 from typing import Any, cast
 
 import paho.mqtt.client as mqtt
@@ -524,9 +523,7 @@ class TestLifespan:
 
         monkeypatch.setattr(api.ICOsystemSingleton, "startup", nothing)
         monkeypatch.setattr(api.ICOsystemSingleton, "close_instance", nothing)
-        monkeypatch.setattr(
-            api, "get_dataspace_config", lambda: SimpleNamespace(enabled=False)
-        )
+        monkeypatch.setattr(api, "setup_remote", nothing)
 
     async def test_state_published_and_cleared(
         self, monkeypatch: MonkeyPatch

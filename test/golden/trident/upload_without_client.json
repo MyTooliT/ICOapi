@@ -1,0 +1,9 @@
+{
+  "api": {
+    "body": {
+      "detail": "There is no connection to the cloud."
+    },
+    "status": 503
+  },
+  "trident": []
+}

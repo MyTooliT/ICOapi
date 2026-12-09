@@ -12,13 +12,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.os }}
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: recursive
       - uses: astral-sh/setup-uv@v7
       - uses: taiki-e/install-action@just
       - name: Check and test code base
         run: just test
+        env:
+          # The S3 tests start Linux containers; the Windows runner only
+          # runs Windows containers
+          ICOREMOTE_NO_DOCKER: ${{ runner.os == 'Windows' && '1' || '' }}

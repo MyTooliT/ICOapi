@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from icoremote.config import validate_s3_connection
 
 from icoapi.models.models import ConfigFileInfoHeader
 
@@ -380,6 +381,9 @@ def validate_dataspace_payload(payload: Any) -> list[str]:
     else:
         if connection.get("enabled") is False:
             return errors
+
+        if str(connection.get("connector", "")).strip().lower() == "s3":
+            return errors + validate_s3_connection(connection)
 
         for key in [
             "connector",

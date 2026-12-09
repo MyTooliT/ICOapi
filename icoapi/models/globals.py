@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Annotated, Any, ClassVar
 
 from fastapi import Query
+from fastapi.concurrency import run_in_threadpool
 from icostate import CANInitError, ICOsystem
 from icostate.state import State
 from icotronic.can.error import ErrorResponseError, NoResponseError
@@ -869,7 +870,7 @@ async def setup_trident():
                 logger.exception("Failed at creating trident connection")
                 await handler.set_health(False)
             else:
-                client.get_client().authenticate()
+                await run_in_threadpool(client.get_client().authenticate)
                 if client.is_authenticated():
                     await handler.set_health(True)
 

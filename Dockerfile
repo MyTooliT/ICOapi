@@ -12,7 +12,10 @@ WORKDIR /app
 # Dependencies first: this layer is reused as long as they do not change
 # (`uv.lock` is not part of the repository: it is used if it exists)
 COPY pyproject.toml uv.loc[k] ./
-RUN uv sync --no-default-groups --no-install-project
+# ICOremote is a git submodule (a path source of pyproject.toml); the image
+# gets a regular copy of it, not an editable link to this folder
+COPY lib/ICOremote lib/ICOremote
+RUN uv sync --no-default-groups --no-install-project --no-editable
 
 # The API itself, installed into the environment (not linked to the sources)
 COPY README.md ./
