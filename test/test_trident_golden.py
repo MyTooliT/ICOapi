@@ -511,8 +511,8 @@ async def test_update_put_fails(connected: Environment, http) -> None:
 
 
 async def test_update_upload_url_fails(connected: Environment, http) -> None:
-    """Pinned (Q8): an error of Trident while asking for the upload URL is
-    not handled by the route"""
+    """Fixed (Q8): an error of Trident while asking for the upload URL is
+    answered with 500 (it was not handled by the route)"""
 
     connected.fake.upload_url_status = 500
     path = connected.measurement()

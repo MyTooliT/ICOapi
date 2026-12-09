@@ -1,6 +1,9 @@
 {
   "api": {
-    "raised": "http.client.HTTPException"
+    "body": {
+      "detail": "Error updating file"
+    },
+    "status": 500
   },
   "trident": [
     {

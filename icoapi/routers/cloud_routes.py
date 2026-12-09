@@ -2,6 +2,7 @@
 
 import logging
 import os
+from http.client import HTTPException as ClientHTTPException
 
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
@@ -178,8 +179,12 @@ async def update_file(
         raise HTTPException(
             status_code=500, detail="Error getting presigned URL"
         ) from e
-    except HTTPException as e:
-        logger.error(e)
+    except (HostNotFoundError, AuthorizationError) as e:
+        raise HTTPException(
+            status_code=HTTP_502_BAD_GATEWAY, detail=str(e) or type(e).__name__
+        ) from e
+    except ClientHTTPException as e:
+        logger.error("Error updating file: %s", e)
         raise HTTPException(
             status_code=500, detail="Error updating file"
         ) from e
