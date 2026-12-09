@@ -87,6 +87,8 @@ ICOAPI_CHECK_ORIGIN=1
 - `ICOAPI_ALLOWED_HOSTS`: comma separated `Host` names that the API answers to (a name without port matches on any port, `name:port` exactly, `*` anything). Any other host gets `400`. This protects against DNS rebinding when the API only listens on a local address.
 - `ICOAPI_CHECK_ORIGIN`: set to `1`, a changing request (`POST`, `PUT`, `PATCH`, `DELETE`) or a WebSocket handshake with an `Origin` header is refused with `403` unless the origin is in `VITE_API_ORIGINS` or is the host the request was made to. Requests without an `Origin` header (scripts, `curl`) are not affected. A reverse proxy that forwards a page's origin to the API must either have it listed in `VITE_API_ORIGINS` or leave this off.
 
+- `ICOAPI_REMOTE_TOKEN`: if set, the routes that change the remote target or its credentials (`PUT /remote/target`, `PUT` and `DELETE /remote/credentials`) need the header `X-ICO-Remote-Token` with this value (`403` otherwise). Without it these routes are open, like the upload of the configuration files. See [Dataspace](config:dataspace).
+
 `GET /api/v1/health` answers `{"status": "ok"}` without hardware, for a program that waits for the API to start.
 
 Without a token, only a local bind (`VITE_API_HOSTNAME=127.0.0.1`) keeps other machines out.
@@ -320,14 +322,29 @@ it.
 
 (config:dataspace)=
 
-### Dataspace
+### Dataspace (remote target)
 
-This file sets the dataspace connection settings if required. It simply holds
-all the relevant information such as:
+`dataspace.yaml` says where recordings are uploaded to, updated on and
+downloaded from. There is one active target, either **Trident** (the Dataspace
+platform) or **S3-compatible storage** (for example Hetzner Object Storage,
+Garage, RustFS, SeaweedFS, MinIO). The `connector` and the schema version of
+the file choose which.
+
+#### Trident (schema version `1.0.0`)
+
+Nothing changed here: an existing file keeps working, and what is sent to
+Trident (data and order of the requests) is the same as before.
 
 ```yaml
+info:
+  schema_name: dataspace_schema
+  schema_version: 1.0.0
+  config_name: Dataspace
+  config_date: 2026-12-09T08:00:00+0000
+  config_version: 1.0.0
 connection:
-  enabled: False
+  enabled: true
+  connector: trident
   username: myUser
   password: strongPw123!
   bucket: common
@@ -337,10 +354,63 @@ connection:
   base_path: api/v1
 ```
 
-All relevant fields are strings without any `/` before or after the value. This
-means that for the given example a complete endpoint would be:
+All relevant fields are strings without any `/` before or after the value. For
+the example, a complete endpoint is `https://trident.example.com/api/v1/<endpoint>`
+and the storage is the folder `default` of the bucket `common`.
 
-`https://trident.example.com/api/v1/<endpoint>`
+#### S3-compatible storage (schema version `2.0.0`)
 
-And the relevant storage would be in the folder `default` of the bucket
-`common`.
+```yaml
+info:
+  schema_name: dataspace_schema
+  schema_version: 2.0.0
+  config_name: Remote target
+  config_date: 2026-12-09T08:00:00+0000
+  config_version: 1.0.0
+connection:
+  enabled: true
+  connector: s3
+  endpoint: https://fsn1.your-objectstorage.com
+  bucket: recordings
+  region: fsn1
+  prefix: station-1        # optional folder in the bucket
+  addressing: path         # path (endpoint/bucket) or virtual (bucket.endpoint)
+  verify: true             # false, or the path of a CA bundle
+```
+
+- Recordings are stored as `<prefix>/<name>`; next to each one there is an
+  index `<prefix>/.index/<name>.json` with the metadata, the size and the
+  SHA-256, so other workspaces can list and search without opening the file.
+- **Credentials are not part of this file.** They are saved with
+  `PUT /remote/credentials` (or on the page Configure › Cloud) into the folder
+  `secrets` of the data directory (file mode `0600`, not part of the backups of
+  the configuration), or set with the environment variables
+  `ICOREMOTE_S3_ACCESS_KEY_ID`, `ICOREMOTE_S3_SECRET_ACCESS_KEY` and optionally
+  `ICOREMOTE_S3_SESSION_TOKEN` (they win over the file). No route returns a
+  secret.
+- Uploading a configuration file that contains `access_key_id` and
+  `secret_access_key` is possible (import): the keys move into the credential
+  store and are removed from the stored file.
+- Record needs a key that may list, read and write. Analyze updates remote files
+  with their computations (also a write key); Report only reads. `POST
+  /remote/test` tells what a key may do and whether the server refuses
+  conflicting writes (without that, an update is checked first but not atomic).
+- A local file is compared with its object by hash, so a file is only read again
+  when it changed. Status: `not_uploaded`, `up_to_date`, `outdated` (changed
+  locally), `remote_changed` (changed on the target).
+- An update only replaces the object if it is unchanged since the last
+  upload or download (`409` otherwise).
+- A download of a file that exists locally answers `409` with size and
+  modification time of both versions; repeat the request with `resolution` set
+  to `overwrite` or `discard`. An identical file is left alone.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /remote/target`, `PUT /remote/target` | the target (no secrets) |
+| `PUT`, `DELETE /remote/credentials` | save or remove the keys |
+| `POST /remote/authenticate`, `POST /remote/test` | connect again, what the keys may do |
+| `GET /remote/files` | objects and the status of every local file |
+| `POST /remote/upload`, `/update`, `/download` | one file |
+
+The routes `/cloud/upload`, `/cloud/update` and `/cloud/authenticate` and the
+status in `GET /files` act on the active target, whichever kind it is.
