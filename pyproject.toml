@@ -14,7 +14,7 @@ dependencies = [
   "icostate>=0.26.0,<2",
   "icolyzer>=1.8.0",
   "icoremote>=0.1.0,<1",
-  "icoschema>=0.4.5,<1",
+  "icoschema>=0.4.6,<1",
   "orjson>=3.11.0",
   "paho-mqtt>=2.1.0,<3",
   "pandas>=3.0.3,<4",
@@ -67,8 +67,6 @@ test = [
 [tool.uv.sources]
 # Until ICOremote is released (see docs/redesign/plans/REMOTE-TARGET.md)
 icoremote = { path = "../ICOremote", editable = true }
-# extract_index: branch feature/remote-index of ICOschema, until it is released
-icoschema = { path = "../ICOschema-remote", editable = true }
 
 [project.scripts]
 icoapi = "icoapi.api:main"
