@@ -432,7 +432,7 @@ async def test_upload_put_fails(connected: Environment, http) -> None:
 
 
 async def test_upload_without_client(env: Environment, http) -> None:
-    """Pinned (Q3): without a connection the answer is 200 and nothing is
+    """Fixed (Q3): without a connection the answer is 503 and nothing is
     uploaded"""
 
     env.write_config(enabled=False)

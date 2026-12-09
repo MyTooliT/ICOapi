@@ -84,6 +84,9 @@ async def upload_file(
             "Tried to upload file to cloud, but no cloud connection is"
             " available."
         )
+        raise HTTPException(
+            status_code=503, detail="There is no connection to the cloud."
+        )
     else:
         full_path = os.path.join(measurement_dir, filename)
         # The whole file is uploaded. Pre and post metadata are the same for
