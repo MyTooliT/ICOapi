@@ -450,17 +450,17 @@ async def test_upload_without_client(env: Environment, http) -> None:
 async def test_upload_logs_presigned_url(
     connected: Environment, http, caplog
 ) -> None:
-    """Pinned (Q7): the presigned URL (a credential) is logged"""
+    """Fixed (Q7): the presigned URL is logged without its query string (a
+    credential)"""
 
     path = connected.measurement()
 
     with caplog.at_level(logging.INFO):
         await http.post("cloud/upload", json={"filename": path.name})
 
-    assert any(
-        "Got presigned URL for upload" in message and "signature=x" in message
-        for message in caplog.messages
-    )
+    logged = [m for m in caplog.messages if "presigned URL for upload" in m]
+    assert logged
+    assert all("signature=x" not in message for message in logged)
 
 
 # -- Update -------------------------------------------------------------------
