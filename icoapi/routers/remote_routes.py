@@ -9,7 +9,8 @@ Routes that change the target or the credentials need the token of
 import dataclasses
 import logging
 import os
-from typing import Annotated, Any
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
 
 import yaml
 from fastapi import APIRouter, Body, Depends, HTTPException
@@ -36,6 +37,7 @@ from icoapi.scripts.file_handling import (
 )
 from icoapi.scripts.remote import (
     build_index,
+    compare_local,
     connector_of,
     credential_store,
     file_statuses,
@@ -289,3 +291,70 @@ async def update(
     sync_record().record(filename, path, remote)
     logger.info("Updated <%s> on the remote target", filename)
     return {"status": "up_to_date", "remote": dataclasses.asdict(remote)}
+
+
+def _local_version(path: str) -> dict[str, Any]:
+    """Size and modification time of a local file"""
+
+    stat = os.stat(path)
+    return {
+        "size": stat.st_size,
+        "modified": datetime.fromtimestamp(stat.st_mtime, UTC).isoformat(
+            timespec="seconds"
+        ),
+    }
+
+
+@router.post("/download")
+async def download(
+    filename: Annotated[str, Body()],
+    store: Annotated[S3Store | None, Depends(get_remote_store)],
+    measurement_dir: Annotated[str, Depends(get_measurement_dir)],
+    resolution: Annotated[
+        Literal["overwrite", "discard"] | None, Body()
+    ] = None,
+) -> dict[str, Any]:
+    """Download an object into the measurement folder
+
+    If a different local file of that name exists the answer is 409 with
+    ``detail.code == "exists"`` and size and modification time of both
+    versions. The caller asks the user and repeats the request with
+    ``resolution`` ``"overwrite"`` or ``"discard"`` (nothing is written).
+    An identical file is left alone (``"identical"``), without a question.
+    """
+
+    _not_while_recording()
+    target = _store(store)
+    if filename != os.path.basename(filename) or filename.startswith("."):
+        raise HTTPException(status_code=400, detail="Invalid file name.")
+    path = os.path.join(measurement_dir, filename)
+    try:
+        objects = await run_in_threadpool(target.list_with_index)
+        remote = next((o for o in objects if o.name == filename), None)
+        if remote is None:
+            raise HTTPException(status_code=404, detail="Object not found.")
+
+        if os.path.isfile(path):
+            if await run_in_threadpool(compare_local, filename, path, remote):
+                return {"status": "identical"}
+            if resolution == "discard":
+                return {"status": "discarded"}
+            if resolution != "overwrite":
+                raise HTTPException(
+                    status_code=409,
+                    detail={
+                        "code": "exists",
+                        "local": _local_version(path),
+                        "remote": {
+                            "size": remote.size,
+                            "modified": remote.last_modified,
+                        },
+                    },
+                )
+        os.makedirs(measurement_dir, exist_ok=True)
+        await run_in_threadpool(target.download, filename, path)
+    except RemoteError as error:
+        raise _error(error) from error
+    sync_record().record(filename, path, remote)
+    logger.info("Downloaded <%s> from the remote target", filename)
+    return {"status": "downloaded", "local": _local_version(path)}

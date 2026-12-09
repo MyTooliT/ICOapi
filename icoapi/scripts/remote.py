@@ -265,3 +265,9 @@ def store_s3_secret(parsed: Any, raw: bytes) -> bytes:
     for key in ("access_key_id", "secret_access_key", "session_token"):
         connection.pop(key, None)
     return yaml.safe_dump(parsed, sort_keys=False).encode("utf-8")
+
+
+def compare_local(name: str, path: str, remote: Any) -> bool:
+    """Whether the local file is the object (nothing to download)"""
+
+    return compare(name, path, remote, sync_record()) == SyncStatus.UP_TO_DATE

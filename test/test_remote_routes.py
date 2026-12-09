@@ -325,3 +325,102 @@ async def test_uploaded_config_secret_moves_to_the_store(
     assert response.status_code == 200, response.text
     assert SECRET_KEY not in (data / "config" / "dataspace.yaml").read_text()
     assert (await api.get("remote/target")).json()["healthy"] is True
+
+
+# -- Tests: download ----------------------------------------------------------
+
+
+async def uploaded(
+    api: httpx.AsyncClient, data: Path, name: str, content: bytes
+) -> Path:
+    """Upload a file and return its path"""
+
+    path = write_file(data, name, content)
+    assert (
+        await api.post("remote/upload", json={"filename": name})
+    ).status_code == 200
+    return path
+
+
+async def test_download_missing_file(
+    connected: httpx.AsyncClient, data: Path
+) -> None:
+    """A file that is not local is downloaded and recorded"""
+
+    path = await uploaded(connected, data, "a.hdf5", b"remote content")
+    path.unlink()
+
+    response = await connected.post(
+        "remote/download", json={"filename": "a.hdf5"}
+    )
+
+    assert response.json()["status"] == "downloaded"
+    assert path.read_bytes() == b"remote content"
+    listing = (await connected.get("remote/files")).json()
+    assert listing["local"]["a.hdf5"]["status"] == "up_to_date"
+
+
+async def test_download_identical_asks_nothing(
+    connected: httpx.AsyncClient, data: Path
+) -> None:
+    """Same content: no dialog, no write"""
+
+    path = await uploaded(connected, data, "b.hdf5", b"same")
+    before = path.stat().st_mtime_ns
+
+    response = await connected.post(
+        "remote/download", json={"filename": "b.hdf5"}
+    )
+
+    assert response.json() == {"status": "identical"}
+    assert path.stat().st_mtime_ns == before
+
+
+async def test_download_existing_asks_then_overwrites(
+    connected: httpx.AsyncClient, data: Path
+) -> None:
+    """A different local file: 409 with both versions, then the choice"""
+
+    path = await uploaded(connected, data, "c.hdf5", b"remote version")
+    path.write_bytes(b"local edit!!")
+
+    asked = await connected.post(
+        "remote/download", json={"filename": "c.hdf5"}
+    )
+
+    assert asked.status_code == 409
+    detail = asked.json()["detail"]
+    assert detail["code"] == "exists"
+    assert detail["local"]["size"] == len(b"local edit!!")
+    assert detail["remote"]["size"] == len(b"remote version")
+    assert detail["local"]["modified"] and detail["remote"]["modified"]
+    assert path.read_bytes() == b"local edit!!"
+
+    discard = await connected.post(
+        "remote/download", json={"filename": "c.hdf5", "resolution": "discard"}
+    )
+    assert discard.json() == {"status": "discarded"}
+    assert path.read_bytes() == b"local edit!!"
+
+    overwrite = await connected.post(
+        "remote/download",
+        json={"filename": "c.hdf5", "resolution": "overwrite"},
+    )
+    assert overwrite.json()["status"] == "downloaded"
+    assert path.read_bytes() == b"remote version"
+
+
+async def test_download_unknown_or_bad_name(
+    connected: httpx.AsyncClient,
+) -> None:
+    """404 for a missing object, 400 for a name outside the folder"""
+
+    missing = await connected.post(
+        "remote/download", json={"filename": "no.hdf5"}
+    )
+    outside = await connected.post(
+        "remote/download", json={"filename": "../x"}
+    )
+
+    assert missing.status_code == 404
+    assert outside.status_code == 400
