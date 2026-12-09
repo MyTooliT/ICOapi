@@ -3,3 +3,7 @@
 # ICOapi
 
 A REST and WebSocket API using the Python [FastAPI library](https://fastapi.tiangolo.com/). For more information, please take a look at the [online documentation](https://mytoolit.github.io/ICOapi/).
+
+## Getting the sources
+
+ICOremote (the remote target and the Trident client) is a git submodule in `lib/ICOremote` until it is published. Clone with `git clone --recurse-submodules`, or run `git submodule update --init` in an existing checkout (`just setup` does it).
